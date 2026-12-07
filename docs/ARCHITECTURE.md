@@ -1,6 +1,20 @@
-# Arquitetura atual — prévia 0.2
+# Arquitetura atual — prévia 0.3
 
 Electron oferece interface sem Node no renderer, com sandbox, contextIsolation e trava de instância única. Um servidor HTTP escuta apenas em 127.0.0.1, em porta aleatória. A API humana usa um segredo distinto das capacidades dos agentes; Host, Origin, limites de texto e CSP são verificados.
+
+## Equipe entre computadores
+
+TeamController seleciona modo local, central ou integrante e persiste a conexão no userData. Uma central HTTP separada escuta somente em 127.0.0.1:18790; apenas esse serviço pode ser encaminhado por HTTPS privado. A interface humana e os gateways MCP continuam locais. TeamClient rejeita HTTP fora de loopback, credenciais em URL, caminhos, redirects e certificados inválidos.
+
+A central guarda membros, hashes de credenciais com escopos humano/executor, convites de dez minutos consumidos atomicamente, tarefas, consultas, mensagens, eventos, decisões e sessões SQLite. Há no máximo três integrantes ativos. Revogação invalida tarefas e pedidos que já estavam em espera. Tokens de integrante não são administrativos.
+
+Cada executor tem boot aleatório e geração. A mesma execução retoma comunicação sem duplicar o modelo; novo boot invalida a anterior após desconexão/expiração de presença. Reinício da central interrompe tarefas em execução e preserva a fila. Tarefas de IA interrompidas não são repetidas automaticamente. Só a confirmação convencional do resultado tem até três tentativas; o resultado também fica salvo localmente.
+
+Cada desenvolvedora tem conversa principal e sessão de apoio independente, para ajudar enquanto está ocupada. O apoio recebe somente o pedido técnico compartilhado e a orientação da coordenadora, sem ferramentas ou histórico privado. São quatro papéis lógicos de IA, com sessões auxiliares. A coordenadora central serializa os turnos, com contexto coletivo e contextos privados separados por humano.
+
+team_ask_peer exige consulta concluída, escolhe colega online e espera sua resposta pela central. A colega também consulta a coordenadora antes de ajudar. Limites: quatro consultas e dois pedidos de ajuda por tarefa principal; uma consulta e nenhum repasse na sessão de apoio. A sala coletiva registra as trocas; a conclusão principal vai ao chat privado de origem. Long polling avisa executores/interfaces sem consumir modelos ociosos.
+
+O modo equipe oferece apenas team_consult, team_ask_peer e team_status no MCP local. O gateway Roblox de agentes e as rotas humanas de proposta/aplicação ficam bloqueados nesse modo. Não distribuímos GetDebugId como identidade entre PCs. [Protocolo e evidências](TEAM_NETWORK.md).
 
 ## Coordenação automática
 

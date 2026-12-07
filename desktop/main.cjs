@@ -9,7 +9,12 @@ else app.whenReady().then(async()=>{
   const win=new BrowserWindow({width:1440,height:980,minWidth:1000,minHeight:720,title:'GameDev AI Studio',backgroundColor:'#101217',show:!process.env.GAMEDEV_CAPTURE && !process.env.GAMEDEV_SMOKE,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
   mainWindow=win;win.setMenuBarVisibility(false);
   if(process.env.GAMEDEV_SMOKE){
-    const report={sqlite:service.store.state().projects.length===1,account:await service.orchestrator.connect()};
+    let report;
+    if(process.env.GAMEDEV_TEAM_SMOKE){
+      if(!service.team.enabled)await service.team.host({name:'Teste do executável',port:0});
+      const account=await service.team.connect(),state=await service.team.teamState(),view=await service.team.viewState();
+      report={sqlite:service.store.state().projects.length===1,account,team:{mode:state.mode,status:state.status,memberId:state.memberId,members:state.members.length,studioWrite:view.capabilities.studioWrite},inventory:service.team.worker.runtime.client.inventorySummary};
+    }else report={sqlite:service.store.state().projects.length===1,account:await service.orchestrator.connect()};
     require('node:fs').writeFileSync(process.env.GAMEDEV_SMOKE,JSON.stringify(report,null,2));
     app.quit();return;
   }
@@ -22,4 +27,5 @@ else app.whenReady().then(async()=>{
 }).catch(error=>{dialog.showErrorBox('Não foi possível iniciar',error.message);app.quit();});
 app.on('window-all-closed',()=>app.quit());
 app.on('second-instance',()=>{if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();}});
-app.on('before-quit',()=>{service?.orchestrator.close();});
+let closing=false;
+app.on('before-quit',event=>{if(service&&!closing){event.preventDefault();closing=true;service.close().catch(()=>{}).finally(()=>app.quit());}});

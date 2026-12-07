@@ -8,9 +8,10 @@ import { Orchestrator } from './orchestrator.mjs';
 import { AppError, required } from './errors.mjs';
 import {RobloxGateway} from './roblox/gateway.mjs';
 import {serveMcp} from './roblox/agent-tools.mjs';
+import {TeamController} from './team/controller.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 
-export async function startServer({dataDir=resolve(root,'.local'),port=0,client,robloxBridge}={}) {
+export async function startServer({dataDir=resolve(root,'.local'),port=0,client,robloxBridge,teamRuntimeFactory,teamCoordinator}={}) {
   await mkdir(dataDir,{recursive:true});
   const store=new Store(resolve(dataDir,'studio.sqlite'));store.bootstrap();
   const token=randomBytes(32).toString('hex');
@@ -20,6 +21,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   };
   const orchestrator=new Orchestrator(store,dataDir,publish,client);
   const roblox=new RobloxGateway(store,{bridge:robloxBridge,publish});
+  const team=new TeamController({dataDir,publish,runtimeFactory:teamRuntimeFactory,coordinator:teamCoordinator});
   const agentTokens=new Map([[randomBytes(32).toString('hex'),'developer-local'],[randomBytes(32).toString('hex'),'coordinator-local']]);
   let origin;
   const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
@@ -33,6 +35,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
       if(req.headers.origin && req.headers.origin!==origin)throw new AppError('Origem inválida.',403);
       const url=new URL(req.url,origin);
       if(url.pathname==='/mcp'){
+        if(team.enabled)throw new AppError('Modo equipe usa somente o gateway de conversação do executor.',403);
         const provided=(req.headers.authorization??'').replace(/^Bearer /,'');
         const role=agentTokens.get(provided);
         if(!role)throw new AppError('Agente não autorizado.',401);
@@ -45,37 +48,50 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
         const provided=Buffer.from((req.headers.authorization??'').replace(/^Bearer /,''));
         const expected=Buffer.from(token);
         if(provided.length!==expected.length || !timingSafeEqual(provided,expected))throw new AppError('Acesso não autorizado.',401);
-        if(req.method==='GET' && url.pathname==='/api/state')return json(res,200,{...store.state(),roblox:{selection:roblox.publicSelection(),operations:roblox.operations()},runtime:{status:orchestrator.status,active:orchestrator.active,phase:orchestrator.phase??null,account:orchestrator.account??null},capabilities:{studioWrite:!!roblox.selection?.testWrites,remote:false,phase:'Roblox · revisão de alterações em ambiente de teste'}});
+        if(url.pathname.startsWith('/api/team/')){
+          if(req.method==='POST'&&['/api/team/host','/api/team/join'].includes(url.pathname)&&orchestrator.active)throw new AppError('Aguarde a tarefa local terminar antes de conectar a equipe.',409);
+          if(req.method==='GET'&&url.pathname==='/api/team/state')return json(res,200,team.enabled?await team.teamState():team.summary());
+          if(req.method==='POST'&&url.pathname==='/api/team/host'){const result=await team.host(await body(req));if(roblox.selection)roblox.selection.testWrites=false;publish('state',{});return json(res,201,result);}
+          if(req.method==='POST'&&url.pathname==='/api/team/join'){const result=await team.join(await body(req));if(roblox.selection)roblox.selection.testWrites=false;publish('state',{});return json(res,201,result);}
+          if(req.method==='POST'&&url.pathname==='/api/team/invite')return json(res,201,await team.invite());
+          if(req.method==='POST'&&url.pathname==='/api/team/revoke')return json(res,200,await team.revoke((await body(req)).memberId));
+          if(req.method==='POST'&&url.pathname==='/api/team/address')return json(res,200,await team.address((await body(req)).origin));
+          throw new AppError('Ação de equipe indisponível.',404);
+        }
+        if(team.enabled&&['/api/roblox/propose','/api/roblox/apply'].includes(url.pathname))throw new AppError('Escrita distribuída no Roblox ainda não está liberada. O modo equipe é de conversa e planejamento.',403);
+        if(req.method==='GET' && url.pathname==='/api/state')return json(res,200,{...store.state(),roblox:{selection:roblox.publicSelection(),operations:roblox.operations()},runtime:{status:orchestrator.status,active:orchestrator.active,phase:orchestrator.phase??null,account:orchestrator.account??null},capabilities:{studioWrite:!!roblox.selection?.testWrites,remote:false,phase:'Roblox · revisão de alterações em ambiente de teste'},...(team.enabled?await team.viewState():{team:team.summary()})});
         if(req.method==='GET' && url.pathname==='/api/roblox/studios')return json(res,200,await roblox.list());
         if(req.method==='GET' && url.pathname==='/api/roblox/catalog')return json(res,200,await roblox.catalog());
         if(req.method==='GET' && url.pathname==='/api/roblox/read')return json(res,200,await roblox.read(url.searchParams.get('id')));
         if(req.method==='GET' && url.pathname==='/api/roblox/operation')return json(res,200,roblox.detail(url.searchParams.get('id')));
         if(req.method==='POST' && url.pathname==='/api/roblox/select'){
-          const input=await body(req);return json(res,200,await roblox.select(input.studio,{testWrites:input.testWrites===true}));
+          const input=await body(req);if(team.enabled&&input.testWrites)throw new AppError('Modo equipe mantém o Studio somente em leitura.',403);return json(res,200,await roblox.select(input.studio,{testWrites:input.testWrites===true}));
         }
         if(req.method==='POST' && url.pathname==='/api/roblox/propose')return json(res,201,await roblox.propose(await body(req)));
         if(req.method==='POST' && url.pathname==='/api/roblox/apply'){const input=await body(req);return json(res,200,await roblox.apply(required(input.id,'Proposta')));}
         if(req.method==='POST' && url.pathname==='/api/roblox/inspect-uncertain'){const input=await body(req);return json(res,200,await roblox.inspectUncertain(required(input.id,'Proposta')));}
-        if(req.method==='GET' && url.pathname==='/api/messages')return json(res,200,store.messages(url.searchParams.get('conversation')));
+        if(req.method==='GET' && url.pathname==='/api/messages')return json(res,200,team.enabled?await team.messages(url.searchParams.get('conversation')):store.messages(url.searchParams.get('conversation')));
         if(req.method==='GET' && url.pathname==='/api/events'){
           res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'});res.write(': connected\n\n');streams.add(res);req.on('close',()=>streams.delete(res));return;
         }
-        if(req.method==='POST' && url.pathname==='/api/connect')return json(res,200,await orchestrator.connect());
+        if(req.method==='POST' && url.pathname==='/api/connect')return json(res,200,team.enabled?await team.connect():await orchestrator.connect());
         if(req.method==='POST' && url.pathname==='/api/chat'){
           const input=await body(req);
           const conversation=required(input.conversation,'Conversa');store.conversation(conversation);
           const text=required(input.text,'Mensagem',20000);
           const requestId=required(input.requestId,'Identificador da mensagem',100);
+          if(team.enabled)return json(res,202,await team.chat({conversation,text,requestId}));
           if(store.startJob(requestId,conversation,text)){void orchestrator.run({conversation,text,requestId});publish('state',{});}
           return json(res,202,{requestId});
         }
         if(req.method==='POST' && url.pathname==='/api/decisions'){
           const input=await body(req);const text=required(input.text,'Decisão',4000);
+          if(team.enabled)return json(res,201,await team.decision(text));
           store.db.prepare('INSERT INTO decisions VALUES (?,?,?,?)').run(randomUUID(),'initial',text,Date.now());publish('state',{});return json(res,201,{saved:true});
         }
         throw new AppError('Recurso indisponível.',404);
       }
-      const allowed=new Map([['/','index.html'],['/app.js','app.js'],['/style.css','style.css'],['/roblox.css','roblox.css']]);
+      const allowed=new Map([['/','index.html'],['/app.js','app.js'],['/style.css','style.css'],['/roblox.css','roblox.css'],['/team.js','team.js'],['/team.css','team.css']]);
       if(req.method!=='GET' || !allowed.has(url.pathname))throw new AppError('Página não encontrada.',404);
       const file=allowed.get(url.pathname);
       res.writeHead(200,{'Content-Type':file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
@@ -86,7 +102,9 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});
   origin=`http://127.0.0.1:${server.address().port}`;
   orchestrator.configureGateway?.(origin,agentTokens);
-  return {server,store,orchestrator,roblox,url:`${origin}/#${token}`,origin,token,async close(){await orchestrator.close();roblox.close();for(const s of streams)s.end();await new Promise(r=>server.close(r));store.close();}};
+  await team.restore();
+  let closing;
+  return {server,store,orchestrator,roblox,team,url:`${origin}/#${token}`,origin,token,close(){return closing??= (async()=>{for(const s of streams)s.end();const closed=new Promise(r=>server.close(r));await team.close();await orchestrator.close();roblox.close();await closed;store.close();})();}};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const service=await startServer({port:process.env.PORT?Number(process.env.PORT):0});

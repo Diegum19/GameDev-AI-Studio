@@ -1,6 +1,10 @@
-# Controles e limites — 0.2
+# Controles e limites — 0.3
 
-- Serviço somente em loopback, sem porta pública/LAN/Tailscale nesta prévia.
+- Painel, MCP e central escutam somente em loopback. Apenas a central de conversação pode ser encaminhada por HTTPS privado. Tailscale não foi autenticado/configurado automaticamente.
+- Convites de uso único expiram em dez minutos; três integrantes ativos no máximo. Credenciais humano/executor distintas, armazenadas como SHA-256 na central. Revogação invalida autenticação, tarefas e requisições em espera.
+- Credenciais de conexão ficam no perfil local com modo 0600 solicitado; isso não equivale a DPAPI ou garantia de ACL no Windows. Um processo com acesso ao perfil pode lê-las. Nenhuma credencial nativa ChatGPT é copiada ou enviada à central.
+- Cada membro só lê seus chats privados e a sala coletiva. Executor vinculado a boot/geração; conclusões antigas são recusadas. Tarefas, consultas e ajuda têm idempotência e limites de fila/ciclo.
+- No modo equipe, agentes só conversam/planejam. Proposta/aplicação Roblox e gateway local anterior são bloqueados pela API. A escrita 0.2 continua restrita ao modo local.
 - API humana e MCP de agentes usam segredos separados. Agentes não podem selecionar Studio, habilitar escrita nem aplicar propostas.
 - Desenvolvedora sempre consulta a coordenadora automaticamente; sem consulta concluída não pode propor código. A coordenadora não recebe proposta ou consulta recursiva. Limite de quatro trocas por tarefa.
 - MCPs brutos, shell e apps externos ficam desativados nos processos Codex gerenciados. Inventário e allowlist são verificados. Isso não prova sandbox universal contra falhas do Windows ou runtime.
@@ -12,4 +16,4 @@
 - Discussão automática compartilha contexto técnico produzido pela IA. O histórico completo não é copiado, mas a omissão de todo dado pessoal possível não foi provada para qualquer entrada.
 - Banco e snapshots não são criptografados nesta prévia. Instalador de desenvolvimento não assinado. Credenciais, bancos privados e provas locais ficam fora do Git.
 
-Antes de produção: validar identidade persistente, Team Create/Drafts e replicação, objetos/pais, dependências, recursos protegidos, backup integral, recuperação de incidentes e autenticação multiusuário. A prova local não demonstra bloqueio universal de edições manuais ou clientes externos.
+Antes de produção: validar três PCs/contas por rede privada, assistente de login/rede, isolamento entre jogos/equipes, armazenamento seguro de credenciais, identidade Roblox persistente, Team Create/Drafts, objetos/pais, dependências, backup integral e recuperação de incidentes. A prova local não demonstra bloqueio universal de edições manuais ou clientes externos. HTTPS válido por si só não comprova rede privada: o administrador precisa configurar corretamente o encaminhamento e o acesso.

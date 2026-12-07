@@ -1,0 +1,136 @@
+import {createServer} from 'node:http';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {EventEmitter} from 'node:events';
+import {randomUUID} from 'node:crypto';
+import {TeamDatabase,digest,secret} from './database.mjs';
+import {AppError,required} from '../errors.mjs';
+import {TeamCoordinatorRuntime} from './runtime.mjs';
+import {teamOrigin} from './client.mjs';
+
+export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,clock=Date.now,pollMs=15000}={}){
+  if(advertisedOrigin){advertisedOrigin=teamOrigin(advertisedOrigin);if(!advertisedOrigin.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');}
+  await mkdir(dataDir,{recursive:true});const database=new TeamDatabase(resolve(dataDir,'team.sqlite'),{clock});
+  let adminToken;try{adminToken=(await readFile(resolve(dataDir,'admin.secret'),'utf8')).trim();}catch(e){if(e.code!=='ENOENT')throw e;adminToken=secret();await writeFile(resolve(dataDir,'admin.secret'),adminToken,{mode:0o600});}
+  const runtime=coordinator??new TeamCoordinatorRuntime(database,resolve(dataDir,'coordinator'));
+  const events=new EventEmitter();events.setMaxListeners(30);let stopping=false,origin,queue=Promise.resolve();const pending=new Map();
+  const signal=()=>events.emit('change');
+  const wait=(ms)=>new Promise(resolve=>{const done=()=>{clearTimeout(timer);events.off('change',done);resolve();};const timer=setTimeout(done,ms);events.once('change',done);});
+  function enqueue(fn){const next=queue.catch(()=>{}).then(fn);queue=next;return next;}
+  function centralTask(id){
+    return enqueue(async()=>{
+      const task=database.db.prepare('SELECT * FROM tasks WHERE id=?').get(id);if(!task||task.status!=='queued'||stopping)return;
+      const member=database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(task.owner);if(!member)return;
+      database.db.prepare("UPDATE tasks SET status='running' WHERE id=?").run(id);signal();
+      try{const answer=await runtime.reply({question:task.question,key:task.kind==='general'?'general':`private:${member.id}`,sender:member.name,decisions:database.state(member).decisions});database.db.prepare("UPDATE tasks SET status='completed',answer=?,updated=? WHERE id=? AND status='running'").run(answer,clock(),id);if(!database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id).revoked)database.message(task.kind==='general'?'general':`coordinator:${member.id}`,'Coordenadora',answer,id);}
+      catch(e){database.db.prepare("UPDATE tasks SET status='failed',error=? WHERE id=? AND status='running'").run(e.message,id);}
+      finally{database.event(member.id,'task');signal();}
+    });
+  }
+  async function consult(member,boot,{taskId,requestId,question}){
+    required(question,'Pergunta técnica',6000);required(requestId,'Identificador',100);
+    const task=database.ownedTask(member,taskId,boot);if(task.status!=='running')throw new AppError('Tarefa inativa.',409);
+    const payload=digest(JSON.stringify({taskId,question}));
+    const old=database.db.prepare('SELECT * FROM exchanges WHERE id=?').get(requestId);
+    if(old){if(old.actor!==member.id||old.payload_hash!==payload)throw new AppError('Identificador de consulta já usado.',409);if(old.status==='completed')return{answer:old.answer};if(pending.has(requestId))return pending.get(requestId);throw new AppError(old.error??'Consulta interrompida; confira a discussão antes de tentar outra.',409);}
+    database.transaction(()=>{
+      const count=database.db.prepare('SELECT count(*) AS n FROM exchanges WHERE task=?').get(task.id).n;
+      if(count>=(task.kind==='help'?1:4))throw new AppError('Limite de consultas por tarefa atingido.',429);
+      database.db.prepare('INSERT INTO exchanges VALUES (?,?,?,?,?,?,?)').run(requestId,task.id,member.id,payload,'running',null,null);
+      database.message('general',`IA de ${member.name} → Coordenadora`,question,task.root);
+    });signal();
+    const promise=enqueue(async()=>{
+      try{
+        if(stopping)throw new AppError('Central encerrando; consulta não iniciada.',503);
+        const answer=await runtime.reply({question,key:'general',sender:`IA de ${member.name}`,decisions:database.state(member).decisions});
+        database.ownedTask(member,taskId,boot);
+        database.db.prepare("UPDATE exchanges SET status='completed',answer=? WHERE id=?").run(answer,requestId);
+        database.message('general','Coordenadora',answer,task.root);signal();return{answer};
+      }catch(e){database.db.prepare("UPDATE exchanges SET status='failed',error=? WHERE id=?").run(e.message,requestId);signal();throw e;}
+      finally{pending.delete(requestId);}
+    });pending.set(requestId,promise);return promise;
+  }
+  async function askPeer(member,boot,{taskId,requestId,question,memberId='auto'}){
+    required(question,'Pedido de ajuda',6000);required(requestId,'Identificador',100);const task=database.ownedTask(member,taskId,boot);
+    if(task.kind!=='main'||task.status!=='running')throw new AppError('Pedidos de ajuda só podem partir da tarefa principal.',403);
+    if(!database.db.prepare("SELECT 1 FROM exchanges WHERE task=? AND status='completed'").get(taskId))throw new AppError('Consulte a coordenadora primeiro.',409);
+    let help=database.db.prepare('SELECT * FROM tasks WHERE id=?').get(requestId);
+    if(help){if(help.requester!==member.id||help.question!==question||help.root!==task.root||(memberId!=='auto'&&help.owner!==memberId))throw new AppError('Identificador já utilizado.',409);}
+    else{
+      const peers=database.roster().filter(m=>m.id!==member.id&&m.online);
+      const peer=memberId==='auto'?peers[0]:peers.find(m=>m.id===memberId);
+      if(!peer)throw new AppError('Nenhuma outra desenvolvedora está conectada para ajudar.',409);
+      if(database.db.prepare("SELECT count(*) AS n FROM tasks WHERE root=? AND kind='help'").get(task.root).n>=2)throw new AppError('Limite de dois pedidos de ajuda por tarefa atingido.',429);
+      database.db.prepare('INSERT INTO tasks(id,owner,kind,question,status,root,requester,created,updated) VALUES (?,?,?,?,?,?,?,?,?)').run(requestId,peer.id,'help',question,'queued',task.root,member.id,clock(),clock());
+      database.message('general',`IA de ${member.name} → IA de ${peer.name}`,question,task.root);database.event(peer.id,'help');signal();help=database.db.prepare('SELECT * FROM tasks WHERE id=?').get(requestId);
+    }
+    const deadline=Date.now()+150000;
+    while(!stopping&&Date.now()<deadline){
+      database.ownedTask(member,taskId,boot);
+      help=database.db.prepare('SELECT * FROM tasks WHERE id=?').get(requestId);
+      if(help.status==='completed')return{answer:help.answer,memberId:help.owner};
+      if(['failed','interrupted'].includes(help.status))throw new AppError(help.error??'Pedido de ajuda interrompido.',409);
+      await wait(Math.min(pollMs,deadline-Date.now()));
+    }
+    throw new AppError('Ajuda ainda pendente; não houve reenvio automático.',504);
+  }
+  const rate=new Map();
+  async function body(req){let value='';for await(const chunk of req){value+=chunk;if(Buffer.byteLength(value)>100000)throw new AppError('Requisição grande demais.',413);}try{return JSON.parse(value);}catch{throw new AppError('JSON inválido.');}}
+  const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
+  const server=createServer(async(req,res)=>{
+    try{
+      if(stopping)throw new AppError('Central encerrando.',503);
+      const allowed=new Set([new URL(origin).host,...(advertisedOrigin?[new URL(advertisedOrigin).host]:[])]);
+      if(!allowed.has(req.headers.host))throw new AppError('Host não permitido.',403);
+      if(req.headers.origin && ![origin,advertisedOrigin].includes(req.headers.origin))throw new AppError('Origem não permitida.',403);
+      const url=new URL(req.url,origin);const token=(req.headers.authorization??'').replace(/^Bearer /,'');
+      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.3.0',scope:'conversation-only'});
+      if(req.method==='POST'&&url.pathname==='/team/v1/join'){
+        const key=req.socket.remoteAddress;const bucket=rate.get(key)??{start:clock(),n:0};if(clock()-bucket.start>60000){bucket.n=0;bucket.start=clock();}bucket.n++;rate.set(key,bucket);if(bucket.n>20)throw new AppError('Muitas tentativas. Aguarde um minuto.',429);
+        const input=await body(req);const joined=database.join(input.invite,input.name);signal();return send(res,201,joined);
+      }
+      if(url.pathname.startsWith('/team/v1/admin/')){
+        if(digest(token)!==digest(adminToken))throw new AppError('Administrador não autorizado.',401);
+        if(req.method==='POST'&&url.pathname.endsWith('/invite'))return send(res,201,database.invite());
+        if(req.method==='POST'&&url.pathname.endsWith('/member')){const input=await body(req);const m=database.transaction(()=>database.addMember(input.name));signal();return send(res,201,m);}
+        if(req.method==='POST'&&url.pathname.endsWith('/revoke')){const input=await body(req);database.revoke(required(input.memberId,'Integrante'));signal();return send(res,200,{revoked:true});}
+        throw new AppError('Ação administrativa indisponível.',404);
+      }
+      const worker=url.pathname.startsWith('/team/v1/worker/');
+      const member=database.authenticate(token,worker?'worker':'human');
+      if(worker){
+        const boot=req.headers['x-gamedev-boot'];
+        if(req.method==='POST'&&url.pathname.endsWith('/hello')){const result=database.hello(member,(await body(req)).boot);database.event('all','online');signal();return send(res,200,result);}
+        database.live(member,boot);
+        if(req.method==='POST'&&url.pathname.endsWith('/claim')){
+          const input=await body(req);let task=database.claim(member,boot,input.mainAllowed!==false);
+          if(!task){await wait(pollMs);if(stopping)throw new AppError('Central encerrando.',503);database.authenticate(token,'worker');task=database.claim(member,boot,input.mainAllowed!==false);}
+          return send(res,200,{task});
+        }
+        if(req.method==='POST'&&url.pathname.endsWith('/heartbeat'))return send(res,200,{alive:true});
+        if(req.method==='POST'&&url.pathname.endsWith('/disconnect')){database.db.prepare('UPDATE members SET seen=0,boot=NULL WHERE id=?').run(member.id);database.db.prepare("UPDATE tasks SET status='interrupted',error='Executor desconectado durante a tarefa.' WHERE owner=? AND status='running'").run(member.id);database.event('all','offline');signal();return send(res,200,{disconnected:true});}
+        if(req.method==='POST'&&url.pathname.endsWith('/complete')){const input=await body(req);const result=database.complete(member,boot,input.taskId,input);signal();return send(res,200,{status:result.status});}
+        if(req.method==='POST'&&url.pathname.endsWith('/consult'))return send(res,200,await consult(member,boot,await body(req)));
+        if(req.method==='POST'&&url.pathname.endsWith('/peer'))return send(res,200,await askPeer(member,boot,await body(req)));
+        if(req.method==='GET'&&url.pathname.endsWith('/state'))return send(res,200,{members:database.roster(),decisions:database.state(member).decisions});
+        throw new AppError('Ação de executor não permitida.',404);
+      }
+      if(req.method==='GET'&&url.pathname==='/team/v1/state')return send(res,200,database.state(member));
+      if(req.method==='GET'&&url.pathname==='/team/v1/messages')return send(res,200,database.messages(member,url.searchParams.get('conversation')));
+      if(req.method==='GET'&&url.pathname==='/team/v1/events'){
+        const after=Number(url.searchParams.get('after')??0);if(!Number.isSafeInteger(after)||after<0)throw new AppError('Cursor inválido.');
+        let rows=database.db.prepare("SELECT id,type FROM events WHERE id>? AND audience IN ('all',?) ORDER BY id LIMIT 100").all(after,member.id);
+        if(!rows.length){await wait(pollMs);if(stopping)throw new AppError('Central encerrando.',503);database.authenticate(token,'human');rows=database.db.prepare("SELECT id,type FROM events WHERE id>? AND audience IN ('all',?) ORDER BY id LIMIT 100").all(after,member.id);}
+        return send(res,200,{events:rows,cursor:rows.length?rows.at(-1).id:database.db.prepare('SELECT coalesce(max(id),0) AS n FROM events').get().n});
+      }
+      if(req.method==='POST'&&url.pathname==='/team/v1/chat'){const input=await body(req);const task=database.submit(member,input);signal();if(['general','private-coordinator'].includes(task.kind))void centralTask(task.id);return send(res,202,{requestId:task.id});}
+      if(req.method==='POST'&&url.pathname==='/team/v1/decisions'){const input=await body(req);database.db.prepare('INSERT INTO decisions VALUES (?,?,?)').run(randomUUID(),required(input.text,'Decisão',4000),clock());database.event('all','decision');signal();return send(res,201,{saved:true});}
+      throw new AppError('Recurso de equipe indisponível.',404);
+    }catch(e){if(!res.headersSent)send(res,e.status??500,{error:e.message});else res.end();}
+  });
+  server.on('clientError',(_,socket)=>socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'));
+  try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});}catch(e){await runtime.close();database.close();throw e;}origin=`http://127.0.0.1:${server.address().port}`;
+  for(const task of database.db.prepare("SELECT id FROM tasks WHERE status='queued' AND kind IN ('general','private-coordinator')").all())void centralTask(task.id);
+  let closing;
+  return{origin,adminToken,database,notify:signal,setAdvertisedOrigin(value){value=teamOrigin(value);if(!value.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');advertisedOrigin=value;},close(){return closing??= (async()=>{stopping=true;const closed=new Promise(resolve=>server.close(resolve));signal();await runtime.close();await queue.catch(()=>{});await closed;database.close();})();}};
+}

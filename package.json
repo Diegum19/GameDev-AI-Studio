@@ -1,6 +1,6 @@
 {
   "name": "gamedev-ai-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Colaboração para desenvolver jogos com Codex",
   "private": true,
   "type": "module",
@@ -13,6 +13,9 @@
     "test": "node --test test/*.test.mjs",
     "test:codex": "node scripts/prove-codex.mjs",
     "test:roblox": "node scripts/prove-roblox.mjs",
+    "test:team": "node scripts/prove-team.mjs",
+    "test:team:codex": "node scripts/prove-team.mjs --real",
+    "test:team:ui": "electron scripts/prove-team-ui.cjs",
     "dist:win": "electron-builder --win nsis --x64"
   },
   "engines": {

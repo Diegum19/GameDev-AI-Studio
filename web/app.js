@@ -1,18 +1,19 @@
+import {createTeamUI} from './team.js';
 const $=selector=>document.querySelector(selector);
 let token=location.hash.slice(1)||sessionStorage.getItem('gamedev-session');
 if(token)sessionStorage.setItem('gamedev-session',token);
 history.replaceState(null,'',location.pathname);
-let state,conversation='private',view='chat',noticeTimer;
+let state,conversation='private',view='chat',noticeTimer,refreshVersion=0;
 let selectedScript=null,reviewedOperation=null;
 if(localStorage.getItem('gamedev-theme')==='light')document.body.classList.add('light');
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,7000);}
 async function api(path,body){const response=await fetch(`/api/${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const value=await response.json();if(!response.ok)throw new Error(value.error);return value;}
-function showView(name){view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento'}[name];}
+function showView(name){view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento',team:'Equipe e conexão'}[name];}
 document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>showView(button.dataset.view));
 document.querySelectorAll('[data-conversation]').forEach(button=>button.onclick=()=>{conversation=button.dataset.conversation;showView('chat');renderConversation().catch(e=>notice(e.message));});
 $('#open-memory').onclick=()=>showView('memory');
 $('#theme').onclick=()=>{document.body.classList.toggle('light');localStorage.setItem('gamedev-theme',document.body.classList.contains('light')?'light':'dark');};
-$('#connect').onclick=async()=>{$('#connect').disabled=true;try{await api('connect',{});await refresh();notice('Codex conectado. Você já pode conversar.');}catch(e){notice(e.message);}finally{$('#connect').disabled=false;}};
+$('#connect').onclick=async()=>{$('#connect').disabled=true;try{const r=await api('connect',{});await refresh();notice(r.status==='connected'?'Codex conectado. Você já pode conversar.':'Entre no Codex com sua conta ChatGPT neste computador.');}catch(e){notice(e.message);}finally{$('#connect').disabled=false;}};
 function element(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
 async function renderConversation(){
   const selected=conversation;const messages=await api(`messages?conversation=${selected}`);if(selected!==conversation)return;
@@ -30,15 +31,15 @@ async function renderConversation(){
   }
   for(const message of messages){const item=element('article','message');const head=element('div','message-head');head.append(element('span',`mini-avatar ${message.sender==='Você'?'human':message.sender==='Coordenadora'?'coordinator':'developer'}`,message.sender[0]),element('span','',message.sender),element('time','',new Date(message.created).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));item.append(head,element('div','message-text',message.text));container.append(item);}
   if(nearBottom||messages.length<3)container.scrollTop=container.scrollHeight;
-  const running=state?.jobs.some(j=>j.conversation===conversation && j.status==='running');$('#busy').hidden=!running;$('#send').disabled=!!running;
+  const running=state?.jobs.some(j=>j.conversation===conversation && ['queued','running'].includes(j.status));$('#busy').hidden=!running;$('#send').disabled=!!running;
   $('#busy').textContent=state?.runtime.phase??'A equipe está preparando a resposta…';
-  const failed=state?.jobs.find(j=>j.conversation===conversation && ['failed','interrupted'].includes(j.status));
-  if(failed && !messages.some(m=>m.correlation===failed.id && m.sender!=='Você')){const warning=element('p','message-text',failed.error);container.append(warning);}
+  const latest=state?.jobs.find(j=>j.conversation===conversation);
+  if(latest&&['failed','interrupted'].includes(latest.status)){const warning=element('p','message-text',latest.error);container.append(warning);}
 }
 async function refresh(){
-  state=await api('state');
+  const version=++refreshVersion,next=await api('state');if(version!==refreshVersion)return;state=next;
   const connected=state.runtime.status==='connected';$('#connection').textContent=connected?'Codex conectado':state.runtime.status==='connecting'?'Conectando…':'Codex desconectado';$('#connect').textContent=connected?'Verificar conexão':'Conectar Codex';$('#agent-status').textContent=state.runtime.active?'Trabalhando na conversa':connected?'Sessão disponível':'Pronta para conectar';
-  $('#dev-pill').textContent=connected?'Disponível':'Desconectada';$('#coord-pill').textContent=connected?'Disponível':'Desconectada';
+  teamUI.render(state);
   $('#memory-preview').textContent=state.decisions[0]?.text??'As decisões que você registrar aparecerão aqui.';
   const decisions=$('#decisions');decisions.replaceChildren();for(const decision of state.decisions){const item=element('article','decision');item.append(element('p','',decision.text),element('small','',new Date(decision.created).toLocaleString('pt-BR')));decisions.append(item);}
   renderRobloxState();
@@ -55,6 +56,7 @@ async function events(){
   }catch(e){notice('Conexão local interrompida. Tentando reconectar…');}
   setTimeout(events,4000);
 }
+const teamUI=createTeamUI({api,refresh,notice,element});
 refresh().then(events).catch(e=>notice(e.message));
 
 const operationStatus={prepared:'Aguardando revisão',applying:'Aplicando e verificando',committed:'Aplicada e verificada',rejected:'Recusada pelo Studio',uncertain:'Resultado incerto · recurso bloqueado'};
@@ -69,7 +71,7 @@ function renderRobloxState(){
 async function loadCatalog(){
   const result=await api('roblox/catalog');const target=$('#catalog');target.replaceChildren();
   if(!result.items.length)target.append(element('p','description','Este lugar ainda não contém scripts. A prévia consulta scripts existentes.'));
-  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';$('#script-form button').disabled=selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
+  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';const teamMode=state.team?.mode!=='local';$('#script-source').readOnly=teamMode;$('#script-reason').disabled=teamMode;$('#script-form button').hidden=teamMode;$('#script-form button').disabled=teamMode||selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
   if(result.truncated)target.append(element('p','description','Catálogo limitado a 200 scripts nesta prévia.'));
 }
 $('#list-studios').onclick=async()=>{

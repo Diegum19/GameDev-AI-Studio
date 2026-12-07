@@ -1,0 +1,132 @@
+[
+  {
+    "repository": "sandbox-quantum/switch",
+    "commit": "af891c9a6ef6e1c516ca25d6e4d147b00d47e73b",
+    "license": "Apache-2.0 com Commons Clause modificada",
+    "evidence": "https://github.com/sandbox-quantum/switch/blob/af891c9a6ef6e1c516ca25d6e4d147b00d47e73b/LICENSE",
+    "capabilities": "Salas, humanos/agentes, conectores e documentos. Backend Python, console e gateway.",
+    "limits": "Cláusula restringe vender o software e derivados; limitações de sessões e MCP já relatadas pelo usuário. A revisão atual não foi executada; não afirmamos que ainda tenha todos os defeitos antigos.",
+    "decision": "Referência comportamental; nenhum código copiado.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "get-concord-ai/concord-mcp",
+    "commit": "b23318ad48ec565d6ff7e2caccca2fcebad1a1ed",
+    "license": "MIT",
+    "evidence": "https://github.com/get-concord-ai/concord-mcp/blob/b23318ad48ec565d6ff7e2caccca2fcebad1a1ed/src/tools/claim-work.ts",
+    "capabilities": "Tarefas, ownership, mensagens, handoff e SQLite.",
+    "limits": "O próprio comentário define sobreposição como aviso pontual; amplitude nunca rejeita. Esses avisos não formam um bloqueio obrigatório de escrita do Studio.",
+    "decision": "Referência de memória e tarefas; reserva obrigatória própria.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "pingdotgg/t3code",
+    "commit": "0708252364df226b784856c8d7077458fbf0a65f",
+    "license": "MIT",
+    "evidence": "https://github.com/pingdotgg/t3code/blob/0708252364df226b784856c8d7077458fbf0a65f/apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
+    "capabilities": "Codex via effect-codex-app-server; retomada, eventos, aprovações e MCP. Electron e clientes web/mobile.",
+    "limits": "Candidato mais forte entre interfaces completas. Node 26.14 e pnpm 12.26 exigidos nesta revisão; adaptador acoplado a Effect, provider-core e contratos. Não é uma camada de proteção Roblox. Não compilado nesta auditoria.",
+    "decision": "Referência de sessões/interface; sem fork integral inicial.",
+    "checkout": "Parcial: checkout completo encontrou caminho longo no Windows. Arquivos de licença e integração restaurados seletivamente."
+  },
+  {
+    "repository": "openagents-org/openagents",
+    "commit": "920b570cb815b320e3fd4d5133e36696e19052c9",
+    "license": "Apache-2.0",
+    "evidence": "https://github.com/openagents-org/openagents/blob/920b570cb815b320e3fd4d5133e36696e19052c9/workspace/backend/app/routers/network.py",
+    "capabilities": "Workspace, redes de agentes e mensagens, componentes separados de backend/frontend.",
+    "limits": "Estrutura orientada a redes/workspaces, requer integrar o runtime local e o gateway Roblox. Não executado; análise inicial, não auditoria de segurança completa.",
+    "decision": "Referência futura de colaboração.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "rainyflash/agent-room",
+    "commit": "076a43aaffa97b037755032c5adff4bc6ba9cb6d",
+    "license": "MIT",
+    "evidence": "https://github.com/rainyflash/agent-room/blob/076a43aaffa97b037755032c5adff4bc6ba9cb6d/package.json",
+    "capabilities": "Protocolo, fixtures de mensagens e federação entre dispositivos; desktop.",
+    "limits": "Árvore inclui criptografia Matrix/vodozemac e toolchains próprios. Aplicativo de comunicação não inclui controle transacional de escritas Roblox. Não compilado.",
+    "decision": "Referência futura de transporte, receipts e reconexão.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "Dimillian/CodexMonitor",
+    "commit": "dd61b9abd37de5ded86e82b9fe8a83fd49d46fa5",
+    "license": "MIT",
+    "evidence": "https://github.com/Dimillian/CodexMonitor/blob/dd61b9abd37de5ded86e82b9fe8a83fd49d46fa5/src-tauri/src/backend/app_server.rs",
+    "capabilities": "JSON-RPC, threads e subprocesso Codex; desktop Tauri/React.",
+    "limits": "README documenta Windows opt-in com Rust, CMake e LLVM/Clang. Build adicionaria toolchains ausentes. Não compilado.",
+    "decision": "Referência de lifecycle, eventos e correlação.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "zetbrush/multiagents",
+    "commit": "b0ed6961e445e7bfc570456737954344ec52e20e",
+    "license": "MIT declarada no package.json; LICENSE ausente na raiz inspecionada",
+    "evidence": "https://github.com/zetbrush/multiagents/blob/b0ed6961e445e7bfc570456737954344ec52e20e/package.json",
+    "capabilities": "Broker SQLite/HTTP e orquestrador, drivers Codex, mensageria e revisão.",
+    "limits": "Depende de Bun; declaração de licença sem arquivo de termos na revisão inspecionada exige esclarecer antes de copiar. Não executado.",
+    "decision": "Sem incorporação de código.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "prakrititz/relayBrain",
+    "commit": "64f04124a7242c9a92e38703b95b9d55f0d056b0",
+    "license": "MIT",
+    "evidence": "https://github.com/prakrititz/relayBrain/blob/64f04124a7242c9a92e38703b95b9d55f0d056b0/backend/coordinator/lockTable.js",
+    "capabilities": "Tabela de locks, TTL, identidade de workspace e sessão, painel de grafo.",
+    "limits": "Chaves e identidade focadas em arquivos e workspace local; não provam exclusão distribuída entre instâncias Studio. Não executado.",
+    "decision": "Referência de TTL/identidade; não usar como garantia Studio.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "theflock-labs/flock-code",
+    "commit": "16b15cc5d0407a09ea300f574e1b91d0ccf2d02a",
+    "license": "Apache-2.0",
+    "evidence": "https://github.com/theflock-labs/flock-code/blob/16b15cc5d0407a09ea300f574e1b91d0ccf2d02a/README.md",
+    "capabilities": "Cockpit multiagente, SQLite e knowledge graph.",
+    "limits": "A revisão anuncia macOS Apple Silicon e login flock/Google. Portar a base inteira para Windows não atende o caminho mais curto. Não compilado.",
+    "decision": "Referência visual/conceitual.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "vincentkoc/multicodex",
+    "commit": "eb4dbb2bf2be23370f627304d0307cb434b843ca",
+    "license": "Não estabelecida: sem LICENSE na raiz e sem campo license no package.json inspecionado",
+    "evidence": "https://github.com/vincentkoc/multicodex/blob/eb4dbb2bf2be23370f627304d0307cb434b843ca/package.json",
+    "capabilities": "Sala multiplayer para Codex local, ACP, terminal e node-pty.",
+    "limits": "Integração ACP/terminal adiciona outra camada; falta autorização clara de reutilização na revisão inspecionada. Não executado.",
+    "decision": "Sem incorporação de código.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "LevDomasnih/coordinaut",
+    "commit": "2820e833970c7171e2d5279cd84edfefe1f73b91",
+    "license": "MIT",
+    "evidence": "https://github.com/LevDomasnih/coordinaut/blob/2820e833970c7171e2d5279cd84edfefe1f73b91/packages/core/src/index.ts",
+    "capabilities": "Tarefas, globs, leases, mensagens/receipts e agentInstanceId/threadId.",
+    "limits": "Escopos são globs de arquivos de repositório; adaptação para identidades de instâncias Roblox continua necessária. Não executado.",
+    "decision": "Boa referência futura de handoff e leases.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "open-mercato/cezar",
+    "commit": "381460b35788e930ce3d729f597763593063e0d2",
+    "license": "MIT",
+    "evidence": "https://github.com/open-mercato/cezar/blob/381460b35788e930ce3d729f597763593063e0d2/packages/cezar/package.json",
+    "capabilities": "Cockpit de tarefas com CLIs existentes, API e interface, releases Windows.",
+    "limits": "Descrição do pacote ainda destaca claude/gh; README amplia provedores. Workflows centrados em repositórios e tarefas; falta proteção de Studio. Não compilado.",
+    "decision": "Alternativa de cockpit; não escolhida para o núcleo.",
+    "checkout": "Checkout raso concluído; fontes selecionadas inspecionadas."
+  },
+  {
+    "repository": "openai/codex",
+    "commit": "42252e2da9d7184eac130c6e60f4f46a06be343e",
+    "license": "Apache-2.0",
+    "evidence": "https://github.com/openai/codex/blob/42252e2da9d7184eac130c6e60f4f46a06be343e/codex-rs/app-server/README.md",
+    "capabilities": "Motor oficial já instalado: autenticação ChatGPT, threads, turnos, notificações e aprovações.",
+    "limits": "Requer implementar colaboração específica. O checkout da revisão remota não foi recompilado; a prova executa o binário instalado 0.172.0.",
+    "decision": "Base principal: runtime oficial por protocolo, com camada própria pequena.",
+    "checkout": "Parcial: checkout completo encontrou caminho longo no Windows. Arquivos de licença e integração restaurados seletivamente."
+  }
+]

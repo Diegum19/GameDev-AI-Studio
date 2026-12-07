@@ -1,0 +1,51 @@
+{
+  "name": "gamedev-ai-studio",
+  "version": "0.1.0",
+  "description": "Colaboração para desenvolver jogos com Codex",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "author": "Diego",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "desktop": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "test:codex": "node scripts/prove-codex.mjs",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "engines": {
+    "node": ">=24.13"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "br.gamedevai.studio",
+    "productName": "GameDev AI Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**",
+      "web/**",
+      "desktop/**",
+      "package.json",
+      "README.md",
+      "THIRD_PARTY_NOTICES.md",
+      "licenses/**"
+    ],
+    "asar": true,
+    "afterPack": "scripts/after-pack.cjs",
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  }
+}

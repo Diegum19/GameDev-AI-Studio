@@ -1,0 +1,14 @@
+# Componentes e referências
+
+## Runtime utilizado
+
+- **OpenAI Codex 0.172.0** — executável instalado separadamente no computador, utilizado por processo e protocolo App Server. Não copiamos tokens nem redistribuímos esse binário no instalador da prévia. Origem: https://github.com/openai/codex. Texto Apache-2.0 e NOTICE da revisão fonte inspecionada estão em licenses/. O commit remoto da auditoria não é apresentado como revisão exata do binário instalado.
+- **Electron 45.6.1** — runtime distribuído no aplicativo. Electron é MIT; Chromium, Node e componentes possuem avisos próprios incluídos na distribuição do runtime (LICENSE.electron.txt e LICENSES.chromium.html).
+- **electron-builder 26.18.0** — ferramenta de build, MIT, não parte da lógica de produto. Dependências de build fixadas no lockfile.
+- **Node SQLite** — implementação integrada ao runtime Node, sem módulo SQLite nativo de terceiros adicionado pelo aplicativo. Avisos são os do runtime.
+
+## Fontes analisadas, sem incorporação de código
+
+T3 Code, Switch, Concord, CodexMonitor, Agent Room, OpenAgents, RelayBrain, Multiagents, Flock Code, Coordinaut, Cezar e MultiCodex. Revisões, termos observados e arquivos consultados: docs/research/sources.json e docs/REUSE_AUDIT.md. A análise não concede permissão para copiar projetos sem licença estabelecida. Qualquer incorporação futura deverá registrar arquivos, modificações e avisos específicos.
+
+O código original do GameDev AI Studio permanece privado, sem licença pública definida pelo responsável.

@@ -14,7 +14,9 @@ Pesquisa inicial de 13 revisões, documentação e núcleo local em Git. Interfa
 
 ## GitHub
 
-Conta: Diegum19. Diego criou `Diegum19/GameDev-AI-Studio`, ID 1487445721, e alterou para privado. O conector confirmou visibilidade privada e permissão push/admin antes do envio. O envio é feito pelo conector GitHub, pois Git Credential Manager local não retornou credencial. Não procuramos segredos em arquivos internos. Acesso Git via terminal ainda precisará de login oficial para sincronizações futuras; o conector permite continuar sem bloquear o trabalho. Nenhum código foi enviado enquanto o repositório estava público.
+Conta: Diegum19. Diego criou `Diegum19/GameDev-AI-Studio`, ID 1487445721, e alterou para privado. O conector confirmou visibilidade privada e permissão push/admin antes do envio. A fundação foi enviada no commit `56bfa9bd6ff6fe6ffbdeae80753db3a7e782a7c4`, preservando o commit inicial de Diego. A árvore do Git local foi comparada ao GitHub e é idêntica. O histórico local foi alinhado usando objetos recebidos do conector, com verificação de cada SHA e sem buscar credenciais; o snapshot local anterior continua na branch local-foundation. O envio é feito pelo conector, pois Git Credential Manager local não retornou credencial. Fetch/push Git via terminal ainda precisará de login oficial; o conector permite continuar. Nenhum código foi enviado enquanto o repositório estava público.
+
+Instalador local validado: `dist/GameDev AI Studio Setup 0.1.0.exe`. SHA-256: `E350F31A853EB5DF417C380F60DDA4BE62E4C1D63995030FF7576AC35EEA6F8B`. Prévia visual local: `.local/preview.png`. Provas detalhadas permanecem em `.local/` e fora do Git.
 
 ## Próxima etapa técnica
 

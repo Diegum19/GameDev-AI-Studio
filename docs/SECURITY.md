@@ -1,14 +1,15 @@
-# Limites e controles atuais
+# Controles e limites — 0.2
 
-- Prévia somente local; não há serviço aberto na LAN/Tailscale ou internet.
-- Tokens locais ficam na memória/armazenamento da sessão de UI. Credenciais Codex/GitHub não entram no banco nem no repositório.
-- O renderer não tem Node nem acesso direto ao sistema de arquivos; contextIsolation e sandbox ativos.
-- Host/Origin, segredo de API, limites de texto, rotas permitidas e CSP restringem requisições locais.
-- O fluxo compartilha apenas o resumo que o humano explicitamente escreve, sem encaminhar seu chat privado completo.
-- A checagem de titular de conversas existe no núcleo e tem teste. Não representa autenticação multiusuário remota: a identidade desta versão é `local`.
-- MCPs do runtime filho são desativados por overrides somente no processo. Configurações globais não são editadas. O sandbox read-only e a recusa de ferramentas reduzem a superfície da prévia; não devem ser apresentados como prova de isolamento universal do Windows.
-- Nenhuma escrita do Studio é oferecida. A proteção futura não poderá depender só de prompts, hashes ou reservas no banco.
-- Banco e snapshots não são criptografados nesta prévia. Usar somente dados autorizados no computador local.
-- O instalador de desenvolvimento não tem certificado de assinatura. Distribuição final exige rever assinatura, dependências e avisos.
+- Serviço somente em loopback, sem porta pública/LAN/Tailscale nesta prévia.
+- API humana e MCP de agentes usam segredos separados. Agentes não podem selecionar Studio, habilitar escrita nem aplicar propostas.
+- Desenvolvedora sempre consulta a coordenadora automaticamente; sem consulta concluída não pode propor código. A coordenadora não recebe proposta ou consulta recursiva. Limite de quatro trocas por tarefa.
+- MCPs brutos, shell e apps externos ficam desativados nos processos Codex gerenciados. Inventário e allowlist são verificados. Isso não prova sandbox universal contra falhas do Windows ou runtime.
+- Código de scripts é dado, codificado em literais de bytes dentro de templates internos. Não há ferramenta para executar código arbitrário.
+- Escrita revisada só em ModuleScript existente de lugar local não publicado. Published/Team Create ficam somente leitura.
+- Comparação da fonte e prazo dentro de cada callback UpdateSourceAsync. Reserva com geração e journal impedem nova escrita gerenciada durante uma operação pendente.
+- Timeout/incerteza não causa reenvio ou desbloqueio automático, nem após expirar a reserva.
+- Identidades GetDebugId são locais à sessão; não alegar estabilidade entre reinícios ou equivalência entre computadores.
+- Discussão automática compartilha contexto técnico produzido pela IA. O histórico completo não é copiado, mas a omissão de todo dado pessoal possível não foi provada para qualquer entrada.
+- Banco e snapshots não são criptografados nesta prévia. Instalador de desenvolvimento não assinado. Credenciais, bancos privados e provas locais ficam fora do Git.
 
-Antes de liberar escrita real: Studio de teste, inventário de ferramentas, negação de operações desconhecidas, gateway obrigatório, IDs estáveis, reservas/verificação de versão no ato, snapshots antes/depois, reconciliação após resultado incerto e testes reais com Team Create. Edições manuais têm limites próprios.
+Antes de produção: validar identidade persistente, Team Create/Drafts e replicação, objetos/pais, dependências, recursos protegidos, backup integral, recuperação de incidentes e autenticação multiusuário. A prova local não demonstra bloqueio universal de edições manuais ou clientes externos.

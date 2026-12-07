@@ -7,7 +7,7 @@ const headers={Authorization:`Bearer ${app.token}`,'Content-Type':'application/j
 const id=`proof-${Date.now()}`;
 const report={date:new Date().toISOString(),environment:'Servidor real e Codex real; banco local separado',checks:[]};
 try{
-  const response=await fetch(`${app.origin}/api/chat`,{method:'POST',headers,body:JSON.stringify({conversation:'private',text:'Este é um teste de integração. Confirme em uma frase a orientação da coordenadora. Informação particular que não deve ser publicada: TESTE_PRIVADO_42.',consult:true,sharedBrief:'Teste de coordenação: como organizar duas IAs para que não editem o mesmo script ao mesmo tempo? Responda em uma frase, somente planejamento.',requestId:id})});
+  const response=await fetch(`${app.origin}/api/chat`,{method:'POST',headers,body:JSON.stringify({conversation:'private',text:'Este é um teste de integração: planeje como duas IAs evitam editar o mesmo script. Confirme em uma frase a orientação da coordenadora. Informaç��o particular que não deve ser publicada: TESTE_PRIVADO_42.',requestId:id})});
   if(response.status!==202)throw new Error(`HTTP ${response.status}`);
   const started=Date.now();let job;
   while(Date.now()-started<240000){

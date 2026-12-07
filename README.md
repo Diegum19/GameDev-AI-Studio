@@ -1,44 +1,46 @@
 # GameDev AI Studio
 
-Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas, inicialmente no Roblox Studio. Interface em português, identidade própria, reservas temporárias e memória persistente.
+Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas. Base: Codex App Server oficial, interface própria em português e coordenação persistente.
 
-## Prévia 0.1 — o que funciona
+## Prévia 0.2
 
-Conversas locais com desenvolvedora e coordenadora via **Codex App Server real**, usando o login ChatGPT do próprio computador. A consulta à coordenadora publica somente o resumo escrito pelo humano e devolve a resposta para a conversa particular. Mensagens, sessões e decisões persistem. Temas claro/escuro e instalador Windows.
+- A desenvolvedora SEMPRE consulta a coordenadora automaticamente, recebe a resposta e continua sua tarefa. Você acompanha a discussão na sala coletiva e recebe a resposta final no seu chat. Não precisa clicar para consultar nem escrever resumos.
+- team_consult permite aprofundar a discussão, com limite de quatro consultas por tarefa. Sem consulta concluída a IA não consegue preparar propostas de código.
+- Chats privados separados com desenvolvedora e coordenadora, mais sala coletiva. Histórico, decisões e sessões persistem.
+- Catálogo e leitura do Roblox pelo MCP oficial. IA propõe; humano revisa diff e aplica.
+- Escrita em ModuleScripts existentes de lugar local não publicado: reserva, comparação da fonte dentro do Studio, snapshots e auditoria.
+- Fonte obsoleta é recusada. Resultado incerto mantém bloqueio, sem repetição automática.
 
-O núcleo de reservas e snapshots tem testes de concorrência e versão. Ainda não está conectado à escrita Roblox. A prévia **não edita jogos**, não conecta os computadores dos amigos e não contém os dois modos finais de instalação.
+Ainda é uma prévia local: não conecta PCs dos amigos nem habilita escrita em jogos publicados/Team Create. Não cria/exclui scripts, edita objetos ou faz backup integral do jogo. As duas IAs locais usam o login ChatGPT do computador, em processos/sessões separados.
 
 ## Abrir
 
-Use `dist/GameDev AI Studio Setup 0.1.0.exe` para instalar, ou `dist/win-unpacked/GameDev AI Studio.exe` para abrir a versão empacotada sem instalação. Codex CLI autenticado via ChatGPT deve estar instalado neste computador. Clique em **Conectar Codex**. Nenhuma chave de API paga é exigida pelo aplicativo.
+Instalador: dist/GameDev AI Studio Setup 0.2.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT e MCP oficial Roblox neste PC.
 
-Para consultar a coordenadora a partir do chat particular: marque **Consultar a coordenadora** e escreva o resumo que pode ser compartilhado. O texto completo do chat particular permanece nessa conversa. A sala coletiva recebe o resumo e a resposta da coordenadora.
+1. Abra um lugar de teste no Studio e habilite o MCP oficial.
+2. Em Recursos e reservas, busque Studios abertos e selecione o lugar.
+3. Converse com a desenvolvedora: ela consulta a coordenadora automaticamente. Veja a discussão na sala da equipe. Para falar diretamente com a coordenadora, use Minha coordenadora.
+4. Revise as propostas no histórico. Para testar escrita, indique que é um lugar local de teste, confira antes/depois e autorize a proposta específica.
 
-Dados do desktop ficam em `%APPDATA%/gamedev-ai-studio/data`. Não apagar esta pasta para atualizar. Esta prévia ainda precisa de backup operacional e migrações de schema antes de receber dados essenciais.
+A consulta entre IAs é automática. A revisão humana acima se refere à aplicação de código no Studio.
+
+Dados do desktop ficam em %APPDATA%/gamedev-ai-studio/data. Atualizações preservam essa pasta. Após reiniciar, releia o script e gere uma proposta para a sessão atual. Uma operação incerta não é liberada por uma simples leitura.
 
 ## Desenvolvimento
 
-Requisitos: Node >=24.13, pnpm e Codex. Dependências fixadas em pnpm-lock.yaml.
+Node >=24.13, pnpm e Codex. Dependências fixadas no lockfile.
 
-```powershell
-pnpm install
-pnpm desktop
-pnpm test
-pnpm test:codex
-pnpm dist:win
-```
+- pnpm install
+- pnpm desktop
+- pnpm test
+- pnpm test:codex
+- node scripts/prove-app.mjs
+- pnpm test:roblox ID-DO-STUDIO-DE-TESTE
+- node scripts/prove-roblox-agent.mjs ID-DO-STUDIO-DE-TESTE
+- pnpm dist:win
 
-`test:codex` usa turnos reais da assinatura: executar apenas ao validar mudanças na integração. Os testes unitários/API usam simulador explícito e banco temporário. `pnpm start` abre somente um servidor loopback e imprime a URL local com segredo de sessão; não compartilhar essa URL.
+Provas de IA usam turnos reais da assinatura. A prova de escrita exige a fixture isolada ServerScriptService.GameDevGatewayTest; altera somente esse ModuleScript e restaura sua fonte por nova operação auditada. Não executar em jogo real. Testes comuns usam banco e bridge simulados explícitos.
 
-## Referências do projeto
+[Requisitos](PRODUCT_SPEC.md) · [Pesquisa das bases](docs/REUSE_AUDIT.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Integração Roblox](docs/ROBLOX_INTEGRATION.md) · [Estado](docs/STATUS.md) · [Roteiro](docs/ROADMAP.md) · [Segurança](docs/SECURITY.md)
 
-- [Requisitos consolidados](PRODUCT_SPEC.md)
-- [Auditoria dos 13 candidatos](docs/REUSE_AUDIT.md)
-- [Escolha da base](docs/DECISIONS/001-base.md)
-- [Arquitetura e limites](docs/ARCHITECTURE.md)
-- [Validação executada](docs/VALIDATION.md)
-- [Estado de continuidade](docs/STATUS.md)
-- [Próximas entregas](docs/ROADMAP.md)
-- [Controles e limitações](docs/SECURITY.md)
-
-GitHub e Rojo não serão requisitos para os jogos. O repositório de desenvolvimento do aplicativo deverá ser privado. O motor de IA é o Codex oficial; não foi criado um modelo novo. Consulte THIRD_PARTY_NOTICES.md.
+O repositório do aplicativo é privado. GitHub/Rojo não serão requisitos para os jogos. Licenças e créditos: THIRD_PARTY_NOTICES.md.

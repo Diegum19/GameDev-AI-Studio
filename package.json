@@ -1,6 +1,6 @@
 {
   "name": "gamedev-ai-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Colaboração para desenvolver jogos com Codex",
   "private": true,
   "type": "module",
@@ -12,6 +12,7 @@
     "desktop": "electron .",
     "test": "node --test test/*.test.mjs",
     "test:codex": "node scripts/prove-codex.mjs",
+    "test:roblox": "node scripts/prove-roblox.mjs",
     "dist:win": "electron-builder --win nsis --x64"
   },
   "engines": {
@@ -47,5 +48,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
     }
+  },
+  "dependencies": {
+    "diff": "9.0.0"
   }
 }

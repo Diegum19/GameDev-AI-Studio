@@ -1,0 +1,72 @@
+// Apenas templates internos. Código fonte de scripts é dado, nunca código executado pelo gateway.
+export function luaString(value){return '"'+[...Buffer.from(value,'utf8')].map(b=>'\\'+String(b).padStart(3,'0')).join('')+'"';}
+const base=`local HttpService=game:GetService("HttpService")
+local Editor=game:GetService("ScriptEditorService")
+local function emit(value) return HttpService:JSONEncode(value) end
+local roots={Workspace=true,ServerScriptService=true,ServerStorage=true,ReplicatedStorage=true,StarterPlayer=true,StarterGui=true,ReplicatedFirst=true}
+local function allowed(instance)
+ local p=instance
+ while p and p.Parent~=game do p=p.Parent end
+ return p and roots[p.Name]==true
+end
+local function metadata(s)
+ return {id=s:GetDebugId(0),dataModel=game:GetDebugId(0),name=s.Name,path=s:GetFullName(),className=s.ClassName}
+end
+local function locate(id)
+ local all=game:GetDescendants()
+ if #all>100000 then error("Catálogo grande demais para esta prévia.") end
+ for i,s in ipairs(all) do
+  if s:IsA("LuaSourceContainer") and allowed(s) and s:GetDebugId(0)==id then return s end
+  if i%1000==0 then task.wait() end
+ end
+ return nil
+end
+`;
+export function catalogCode(){return base+`
+local items={}
+local all=game:GetDescendants()
+if #all>100000 then error("Catálogo grande demais.") end
+local truncated=false
+for i,s in ipairs(all) do
+ if s:IsA("LuaSourceContainer") and allowed(s) then
+  if #items>=200 then truncated=true;break end
+  table.insert(items,metadata(s))
+ end
+ if i%1000==0 then task.wait() end
+end
+return emit({dataModel=game:GetDebugId(0),placeId=game.PlaceId,universeId=game.GameId,items=items,truncated=truncated})
+`;}
+export function readCode(id,dataModel){return base+`
+if game:GetDebugId(0)~=${luaString(dataModel)} then return emit({status="rejected",reason="DataModel alterado."}) end
+local s=locate(${luaString(id)})
+if not s then return emit({status="rejected",reason="Script não encontrado."}) end
+local result=metadata(s)
+result.source=Editor:GetEditorSource(s)
+if #result.source>131072 then error("Script excede o limite desta prévia.") end
+return emit(result)
+`;}
+export function casCode({id,dataModel,before,after,expires}){
+  if(!Number.isSafeInteger(expires))throw new Error('Prazo inválido.');
+  return base+`
+local function permitted()
+ return game:GetDebugId(0)==${luaString(dataModel)} and game.PlaceId==0 and game.GameId==0 and game:GetService("RunService"):IsEdit() and DateTime.now().UnixTimestampMillis<${expires}
+end
+if not permitted() then return emit({status="rejected",reason="Sessão, modo ou prazo inválido."}) end
+local s=locate(${luaString(id)})
+if not s or not s:IsA("ModuleScript") then return emit({status="rejected",reason="Esta prévia altera somente ModuleScripts existentes."}) end
+local expected=${luaString(before)}
+local replacement=${luaString(after)}
+local accepted=false
+local reason="Versão alterada."
+Editor:UpdateSourceAsync(s,function(current)
+ accepted=false
+ if not permitted() or not s:IsDescendantOf(game) or not allowed(s) then reason="Sessão ou prazo inválido.";return nil end
+ if s:GetDebugId(0)~=${luaString(id)} or current~=expected then reason="Versão alterada.";return nil end
+ accepted=true
+ return replacement
+end)
+if not accepted then return emit({status="rejected",reason=reason}) end
+local actual=Editor:GetEditorSource(s)
+if actual~=replacement then return emit({status="uncertain",reason="Fonte mudou antes da verificação."}) end
+return emit({status="applied",source=actual,id=s:GetDebugId(0),dataModel=game:GetDebugId(0)})
+`;}

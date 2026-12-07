@@ -3,6 +3,7 @@ let token=location.hash.slice(1)||sessionStorage.getItem('gamedev-session');
 if(token)sessionStorage.setItem('gamedev-session',token);
 history.replaceState(null,'',location.pathname);
 let state,conversation='private',view='chat',noticeTimer;
+let selectedScript=null,reviewedOperation=null;
 if(localStorage.getItem('gamedev-theme')==='light')document.body.classList.add('light');
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,7000);}
 async function api(path,body){const response=await fetch(`/api/${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const value=await response.json();if(!response.ok)throw new Error(value.error);return value;}
@@ -11,25 +12,26 @@ document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>show
 document.querySelectorAll('[data-conversation]').forEach(button=>button.onclick=()=>{conversation=button.dataset.conversation;showView('chat');renderConversation().catch(e=>notice(e.message));});
 $('#open-memory').onclick=()=>showView('memory');
 $('#theme').onclick=()=>{document.body.classList.toggle('light');localStorage.setItem('gamedev-theme',document.body.classList.contains('light')?'light':'dark');};
-$('#consult').onchange=()=>{$('#share-area').hidden=!$('#consult').checked;$('#shared-brief').required=$('#consult').checked;};
 $('#connect').onclick=async()=>{$('#connect').disabled=true;try{await api('connect',{});await refresh();notice('Codex conectado. Você já pode conversar.');}catch(e){notice(e.message);}finally{$('#connect').disabled=false;}};
 function element(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
 async function renderConversation(){
   const selected=conversation;const messages=await api(`messages?conversation=${selected}`);if(selected!==conversation)return;
   const general=conversation==='general';
-  $('#chat-title').textContent=general?'Sala da equipe':'Minha desenvolvedora';$('#agent-title').textContent=general?'Coordenadora':'Desenvolvedora';
-  $('#chat-subtitle').textContent=general?'Um lugar para discutir caminhos e decidir juntos.':'Um espaço para transformar suas ideias em um plano de jogo.';
+  const coordinatorPrivate=conversation==='coordinator-private';
+  $('#chat-title').textContent=general?'Sala da equipe':coordinatorPrivate?'Minha coordenadora':'Minha desenvolvedora';$('#agent-title').textContent=general||coordinatorPrivate?'Coordenadora':'Desenvolvedora';
+  $('#chat-subtitle').textContent=general?'Um lugar para discutir caminhos e decidir juntos.':coordinatorPrivate?'Converse em particular sobre planos, decisões e dependências.':'Sua desenvolvedora consulta a coordenadora e continua a tarefa com você.';
   $('#privacy').textContent=general?'✳ Compartilhada':'♧ Particular';
   document.querySelectorAll('[data-conversation]').forEach(el=>el.classList.toggle('selected',el.dataset.conversation===conversation));
-  $('.composer-options').hidden=general;$('#share-area').hidden=general||!$('#consult').checked;
+  $('.composer-options').hidden=general||coordinatorPrivate;
   const container=$('#messages');const nearBottom=container.scrollHeight-container.scrollTop-container.clientHeight<100;container.replaceChildren();
   if(!messages.length){
-    const welcome=element('div','welcome');welcome.append(element('div','welcome-symbol','✳'),element('h2','',general?'Boas ideias crescem em equipe.':'Seu próximo jogo começa aqui.'),element('p','',general?'Converse com a coordenadora, discuta soluções e registre o que a equipe decidir.':'Compartilhe uma ideia com sua desenvolvedora. Quando precisar de outra perspectiva, consulte a coordenadora com um resumo escolhido por você.'));
+    const welcome=element('div','welcome');welcome.append(element('div','welcome-symbol','✳'),element('h2','',general?'Boas ideias crescem em equipe.':coordinatorPrivate?'Planeje com sua coordenadora.':'Seu próximo jogo começa aqui.'),element('p','',general?'Acompanhe a conversa entre as IAs, participe e discuta os próximos passos.':coordinatorPrivate?'Este chat particular é independente da sala da equipe. Tire dúvidas e converse diretamente com a coordenadora.':'Conte sua ideia. A própria desenvolvedora consulta a coordenadora, discute a solução e retorna aqui para continuar com você.'));
     const button=element('button','suggestion',general?'Como organizar o trabalho no mesmo sistema? ↗':'Vamos planejar a primeira mecânica do jogo ↗');button.type='button';button.onclick=()=>{$('#prompt').value=button.textContent.replace(' ↗','');$('#prompt').focus();};welcome.append(button);container.append(welcome);
   }
   for(const message of messages){const item=element('article','message');const head=element('div','message-head');head.append(element('span',`mini-avatar ${message.sender==='Você'?'human':message.sender==='Coordenadora'?'coordinator':'developer'}`,message.sender[0]),element('span','',message.sender),element('time','',new Date(message.created).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));item.append(head,element('div','message-text',message.text));container.append(item);}
   if(nearBottom||messages.length<3)container.scrollTop=container.scrollHeight;
   const running=state?.jobs.some(j=>j.conversation===conversation && j.status==='running');$('#busy').hidden=!running;$('#send').disabled=!!running;
+  $('#busy').textContent=state?.runtime.phase??'A equipe está preparando a resposta…';
   const failed=state?.jobs.find(j=>j.conversation===conversation && ['failed','interrupted'].includes(j.status));
   if(failed && !messages.some(m=>m.correlation===failed.id && m.sender!=='Você')){const warning=element('p','message-text',failed.error);container.append(warning);}
 }
@@ -39,9 +41,10 @@ async function refresh(){
   $('#dev-pill').textContent=connected?'Disponível':'Desconectada';$('#coord-pill').textContent=connected?'Disponível':'Desconectada';
   $('#memory-preview').textContent=state.decisions[0]?.text??'As decisões que você registrar aparecerão aqui.';
   const decisions=$('#decisions');decisions.replaceChildren();for(const decision of state.decisions){const item=element('article','decision');item.append(element('p','',decision.text),element('small','',new Date(decision.created).toLocaleString('pt-BR')));decisions.append(item);}
+  renderRobloxState();
   await renderConversation();
 }
-$('#composer').onsubmit=async event=>{event.preventDefault();const text=$('#prompt').value.trim();if(!text)return;$('#send').disabled=true;try{await api('chat',{conversation,text,consult:$('#consult').checked,sharedBrief:$('#shared-brief').value.trim(),requestId:crypto.randomUUID()});$('#prompt').value='';$('#shared-brief').value='';await refresh();}catch(e){notice(e.message);$('#send').disabled=false;}};
+$('#composer').onsubmit=async event=>{event.preventDefault();const text=$('#prompt').value.trim();if(!text)return;$('#send').disabled=true;try{await api('chat',{conversation,text,requestId:crypto.randomUUID()});$('#prompt').value='';await refresh();}catch(e){notice(e.message);$('#send').disabled=false;}};
 $('#prompt').onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();if(!$('#send').disabled)$('#composer').requestSubmit();}};
 $('#decision-form').onsubmit=async event=>{event.preventDefault();try{await api('decisions',{text:$('#decision').value});$('#decision').value='';await refresh();notice('Decisão registrada na memória.');}catch(e){notice(e.message);}};
 async function events(){
@@ -53,3 +56,49 @@ async function events(){
   setTimeout(events,4000);
 }
 refresh().then(events).catch(e=>notice(e.message));
+
+const operationStatus={prepared:'Aguardando revisão',applying:'Aplicando e verificando',committed:'Aplicada e verificada',rejected:'Recusada pelo Studio',uncertain:'Resultado incerto · recurso bloqueado'};
+function renderRobloxState(){
+  const selection=state.roblox?.selection;
+  $('#studio-status').textContent=selection?`${selection.name} · ${selection.testWrites?'Escrita de teste habilitada':'Somente leitura'}`:'Nenhum Studio selecionado';
+  $('#studio-workspace').hidden=!selection;
+  const container=$('#operations');container.replaceChildren();
+  if(!state.roblox?.operations.length)container.append(element('p','description','Nenhuma proposta registrada. Leia um script ou peça uma proposta à sua desenvolvedora.'));
+  for(const op of state.roblox?.operations??[]){const button=element('button','operation-row');button.type='button';button.append(element('strong','',operationStatus[op.status]??op.status),element('small','',new Date(op.created).toLocaleString('pt-BR')));button.onclick=()=>openOperation(op.id).catch(e=>notice(e.message));container.append(button);}
+}
+async function loadCatalog(){
+  const result=await api('roblox/catalog');const target=$('#catalog');target.replaceChildren();
+  if(!result.items.length)target.append(element('p','description','Este lugar ainda não contém scripts. A prévia consulta scripts existentes.'));
+  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';$('#script-form button').disabled=selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
+  if(result.truncated)target.append(element('p','description','Catálogo limitado a 200 scripts nesta prévia.'));
+}
+$('#list-studios').onclick=async()=>{
+  const button=$('#list-studios');button.disabled=true;
+  try{const studios=await api('roblox/studios');const target=$('#studios');target.replaceChildren();if(!studios.length)target.append(element('p','description','Abra um lugar no Studio e habilite o MCP oficial.'));
+    for(const studio of studios){const row=element('button','script-row');row.type='button';row.append(element('strong','',studio.name),element('small','',`${studio.mode} · ${studio.persistedToCloud?'Publicado':'Local'} · selecionar`));row.onclick=async()=>{try{await api('roblox/select',{studio:studio.id,testWrites:$('#test-writes').checked});selectedScript=null;$('#script-form').hidden=true;await refresh();await loadCatalog();}catch(e){notice(e.message);}};target.append(row);}
+  }catch(e){notice(e.message);}finally{button.disabled=false;}
+};
+$('#test-writes').onchange=async()=>{if(!state.roblox?.selection)return;try{await api('roblox/select',{studio:state.roblox.selection.studio,testWrites:$('#test-writes').checked});await refresh();}catch(e){$('#test-writes').checked=false;notice(e.message);}};
+$('#refresh-catalog').onclick=()=>loadCatalog().catch(e=>notice(e.message));
+$('#script-form').onsubmit=async event=>{event.preventDefault();if(!selectedScript)return;const button=$('#script-form button');button.disabled=true;try{const op=await api('roblox/propose',{id:selectedScript.id,expectedHash:selectedScript.hash,source:$('#script-source').value,task:$('#script-reason').value,requestId:crypto.randomUUID()});await refresh();await openOperation(op.id);}catch(e){notice(e.message);}finally{button.disabled=false;}};
+async function openOperation(id){
+  const op=await api(`roblox/operation?id=${encodeURIComponent(id)}`);reviewedOperation=op;$('#operation-review').hidden=false;
+  $('#review-name').textContent=op.metadata.path;$('#review-reason').textContent=op.metadata.task;
+  $('#review-status').textContent=`${operationStatus[op.status]??op.status}${op.error?' · '+op.error:''}`;
+  $('#review-counts').textContent=op.diff.available?`+${op.diff.added}  −${op.diff.removed}`:'Comparação completa abaixo';
+  $('#review-before').textContent=op.before_source;$('#review-after').textContent=op.after_source;
+  const diff=$('#review-diff');diff.replaceChildren();
+  if(!op.diff.available)diff.append(element('p','description',op.diff.reason));
+  let shown=0;for(const part of op.diff.parts){for(const line of part.text.match(/[^\n]*\n|[^\n]+$/g)??[]){if(++shown>1500)break;diff.append(element('div',`diff-line ${part.type}`,`${part.type==='added'?'+':part.type==='removed'?'−':' '} ${line.replace(/\n$/,'')}`));}}
+  if(shown>1500)diff.append(element('p','description','Prévia limitada a 1500 linhas. As versões completas estão abaixo.'));
+  $('#approve-review').checked=false;$('#apply-operation').disabled=true;
+  $('#approve-review').disabled=op.status!=='prepared'||!state.roblox?.selection?.testWrites;
+  $('#inspect-operation').hidden=!['applying','uncertain'].includes(op.status);
+}
+$('#approve-review').onchange=()=>{$('#apply-operation').disabled=!$('#approve-review').checked;};
+$('#apply-operation').onclick=async()=>{
+  if(!reviewedOperation||!$('#approve-review').checked)return;const id=reviewedOperation.id;$('#apply-operation').disabled=true;
+  try{await api('roblox/apply',{id});notice('Alteração aplicada e relida no Studio. Snapshots guardados.');selectedScript=null;$('#script-form').hidden=true;}
+  catch(e){notice(e.message);}finally{await refresh();await openOperation(id);}
+};
+$('#inspect-operation').onclick=async()=>{try{const r=await api('roblox/inspect-uncertain',{id:reviewedOperation.id});notice(`${r.observation==='after'?'Fonte proposta encontrada':r.observation==='before'?'Fonte anterior encontrada':'Fonte divergente'}. ${r.note}`);}catch(e){notice(e.message);}};

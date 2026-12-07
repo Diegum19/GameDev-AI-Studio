@@ -6,6 +6,7 @@
 - **Electron 45.6.1** — runtime distribuído no aplicativo. Electron é MIT; Chromium, Node e componentes possuem avisos próprios incluídos na distribuição do runtime (LICENSE.electron.txt e LICENSES.chromium.html).
 - **electron-builder 26.18.0** — ferramenta de build, MIT, não parte da lógica de produto. Dependências de build fixadas no lockfile.
 - **Node SQLite** — implementação integrada ao runtime Node, sem módulo SQLite nativo de terceiros adicionado pelo aplicativo. Avisos são os do runtime.
+- **jsdiff / diff 9.0.0** — comparação de linhas entre snapshots, BSD-3-Clause. Origem: https://github.com/kpdecker/jsdiff. Aviso completo em licenses/jsdiff-BSD-3-Clause.txt.
 
 ## Fontes analisadas, sem incorporação de código
 

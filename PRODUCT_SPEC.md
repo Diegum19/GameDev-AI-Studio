@@ -191,6 +191,8 @@ Criar `docs/REUSE_AUDIT.md` com comparação, links, revisões, evidências do c
 
 ### 6.2. Conversas e agentes
 
+- Decisão esclarecida por Diego em 07/12/2026: a própria IA desenvolvedora deve SEMPRE consultar automaticamente a coordenadora antes de prosseguir com a tarefa. Nenhum botão ou resumo digitado pelo humano deve ser exigido para iniciar essa consulta. As IAs podem continuar a discussão e pedir ajuda; humanos acompanham e participam da sala coletiva.
+- Além do chat com a desenvolvedora e da sala coletiva, oferecer conversa privada independente entre o humano e a coordenadora.
 - Chat individual e chat coletivo, threads e menções.
 - Mensagens naturais entre humanos e IAs; IAs podem debater, questionar, consultar e ajudar umas às outras.
 - Preservar ID da conversa, origem, destinatário, tarefa e correlação da mensagem de resposta.

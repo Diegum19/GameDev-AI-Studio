@@ -1,5 +1,9 @@
 # Validação — prévia 0.1.0
 
+## Atualização 0.2
+
+As evidências abaixo preservam o histórico inicial. O estado atual tem 23 testes convencionais aprovados, integração real com Studio local, gateway restrito, escrita revisada, diff, comparação dentro do callback nativo e consulta automática obrigatória entre IAs. A consulta manual por resumo foi substituída conforme esclarecimento de Diego. Resultados atuais e limites: [ROBLOX_INTEGRATION.md](ROBLOX_INTEGRATION.md) e [STATUS.md](STATUS.md).
+
 Data: 07/12/2026. Ambiente: Windows 10 19045, Node 24.22.3, pnpm 11.25.0, Codex CLI 0.172.0, Electron 45.6.1 e electron-builder 26.18.0.
 
 ## Testes automatizados convencionais

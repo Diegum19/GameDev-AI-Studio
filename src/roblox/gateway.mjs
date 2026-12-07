@@ -1,0 +1,115 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {AppError,required} from '../errors.mjs';
+import {RobloxBridge} from './bridge.mjs';
+import {sourceDiff} from './diff.mjs';
+export const sourceHash=source=>createHash('sha256').update(source,'utf8').digest('hex');
+const same=(a,b)=>a.studio===b.studio && a.dataModel===b.dataModel;
+export class RobloxGateway{
+  constructor(store,{bridge=new RobloxBridge(),publish=()=>{}}={}){this.store=store;this.bridge=bridge;this.publish=publish;this.selection=null;this.nonce=randomUUID();}
+  async list(){return this.bridge.list();}
+  async select(studio,{testWrites=false}={}){
+    required(studio,'Studio');
+    const found=(await this.list()).find(s=>s.id===studio);
+    if(!found || found.mode!=='Edit')throw new AppError('Selecione um Studio em modo de edição.',409);
+    const catalog=await this.bridge.catalog(studio);
+    if(testWrites && (found.persistedToCloud!==false || catalog.placeId!==0 || catalog.universeId!==0))throw new AppError('Escrita de teste permitida somente em um lugar local não publicado.',403);
+    this.selection={studio,dataModel:required(catalog.dataModel,'DataModel'),testWrites:!!testWrites,nonce:this.nonce,name:found.name};
+    this.publish('state',{});return {selection:this.publicSelection(),catalog};
+  }
+  publicSelection(){if(!this.selection)return null;const {nonce,...selection}=this.selection;return selection;}
+  requireSelection(){if(!this.selection)throw new AppError('Selecione um Studio primeiro.',409);return {...this.selection};}
+  async catalog(){const selection=this.requireSelection();const result=await this.bridge.catalog(selection.studio);if(result.dataModel!==selection.dataModel)throw new AppError('O lugar do Studio mudou. Selecione novamente.',409);return result;}
+  resource(selection,id){required(id,'Identidade do script',100);if(!/^[a-zA-Z0-9-]+$/.test(id))throw new AppError('Identidade de script inválida.');return `roblox/${selection.studio}/${selection.dataModel}/${id}`;}
+  async read(id){
+    const selection=this.requireSelection();this.resource(selection,id);
+    const r=await this.bridge.read(selection.studio,id,selection.dataModel);
+    if(r.id!==id || r.dataModel!==selection.dataModel || typeof r.source!=='string')throw new AppError('Identidade ou fonte retornada pelo Studio inválida.',502);
+    return {...r,hash:sourceHash(r.source),resource:this.resource(selection,id)};
+  }
+  async propose({id,source,expectedHash,task,requestId},actor='developer-local',coordination){
+    if(actor!=='developer-local')throw new AppError('Este agente não tem permissão para propor alterações.',403);
+    required(task,'Motivo',2000);required(requestId,'Identificador',100);required(expectedHash,'Versão base',64);
+    if(typeof source!=='string'||Buffer.byteLength(source)>131072)throw new AppError('Fonte inválida ou grande demais.');
+    const selection=this.requireSelection();
+    const current=await this.read(id);
+    coordination?.assert();
+    if(current.className!=='ModuleScript')throw new AppError('Esta etapa permite alterar somente ModuleScripts existentes.',403);
+    if(current.hash!==expectedHash)throw new AppError('O script mudou desde a leitura. Leia a versão atual antes de propor.',409);
+    if(current.source===source)throw new AppError('A proposta não contém alterações.');
+    if(!this.selection || !same(selection,this.selection))throw new AppError('Seleção mudou durante a leitura.',409);
+    return this.store.transaction(()=>{
+      const duplicate=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(requestId);
+      if(duplicate){if(duplicate.owner!==actor||duplicate.resource!==current.resource||duplicate.after_source!==source)throw new AppError('Identificador já usado por outra proposta.',409);return this.detail(duplicate.id);}
+      this.store.db.prepare('INSERT INTO write_operations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(requestId,'initial',current.resource,actor,0,'prepared',current.source,source,current.hash,sourceHash(source),JSON.stringify({...selection,id,path:current.path,task,coordinationJob:coordination?.job??null}),null,this.store.clock());
+      this.store.event('initial','roblox.proposed',{operation:requestId,path:current.path});
+      this.publish('state',{});return this.detail(requestId);
+    });
+  }
+  detail(id){const op=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(id);if(!op)throw new AppError('Proposta não encontrada.',404);const metadata=JSON.parse(op.metadata);delete metadata.nonce;return {...op,metadata,diff:sourceDiff(op.before_source,op.after_source)};}
+  operations(){return this.store.db.prepare('SELECT id,status,resource,error,created FROM write_operations ORDER BY created DESC LIMIT 100').all();}
+  async apply(id){
+    const selection=this.requireSelection();
+    if(!selection.testWrites)throw new AppError('A escrita de teste não foi habilitada pelo humano.',403);
+    const operation=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(id);
+    if(!operation)throw new AppError('Proposta não encontrada.',404);
+    if(operation.status==='committed')return this.detail(id); // repetição não executa outra escrita
+    if(operation.status!=='prepared')throw new AppError('Proposta já processada ou pendente de reconciliação.',409);
+    const meta=JSON.parse(operation.metadata);
+    if(meta.nonce!==this.nonce || !same(meta,selection))throw new AppError('A sessão mudou. Releia e crie uma proposta nova.',409);
+    const studios=await this.list();const selected=studios.find(s=>s.id===meta.studio);
+    if(selected?.mode!=='Edit' || selected.persistedToCloud!==false)throw new AppError('Ambiente de teste não está mais disponível.',409);
+    const current=await this.read(meta.id);
+    if(current.hash!==operation.before_hash)throw new AppError('Versão obsoleta: o script foi alterado depois da proposta.',409);
+    if(!this.selection || !same(meta,this.selection) || !this.selection.testWrites)throw new AppError('Permissão de teste ou seleção alterada.',409);
+    const lease=this.store.reserve({project:'initial',resource:operation.resource,owner:operation.owner,task:id,ttl:60000});
+    this.store.transaction(()=>{
+      this.store.validateLease(lease);this.store.assertNoWrite('initial',operation.resource);
+      const changed=this.store.db.prepare("UPDATE write_operations SET status='applying',generation=? WHERE id=? AND status='prepared'").run(lease.generation,id);
+      if(changed.changes!==1)throw new AppError('Outra execução já processou esta proposta.',409);
+      // O snapshot anterior já está durável antes de enviar qualquer comando ao Studio.
+      this.store.event('initial','roblox.dispatch',{operation:id,generation:lease.generation});
+    });
+    this.publish('state',{});
+    try{
+      const result=await this.bridge.compareAndSwap(meta.studio,{id:meta.id,dataModel:meta.dataModel,before:operation.before_source,after:operation.after_source,expires:lease.expires});
+      if(result.status==='rejected'){
+        this.store.transaction(()=>{
+          this.store.db.prepare("UPDATE write_operations SET status='rejected',error=? WHERE id=?").run(result.reason??'Escrita recusada pelo Studio.',id);
+          this.store.db.prepare('DELETE FROM leases WHERE project=? AND resource=? AND generation=? AND owner=?').run('initial',operation.resource,lease.generation,lease.owner);
+          this.store.event('initial','roblox.rejected',{operation:id,reason:result.reason});
+        });
+        throw new AppError(result.reason??'Escrita recusada pelo Studio.',409);
+      }
+      if(result.status!=='applied' || result.id!==meta.id || result.dataModel!==meta.dataModel || sourceHash(result.source??'')!==operation.after_hash)throw new Error('Studio não confirmou a escrita esperada.');
+      const after=await this.bridge.read(meta.studio,meta.id,meta.dataModel);
+      if(after.id!==meta.id || after.dataModel!==meta.dataModel || sourceHash(after.source)!==operation.after_hash)throw new Error('A versão mudou durante a verificação posterior.');
+      this.store.transaction(()=>{
+        const now=this.store.clock();
+        const insert=this.store.db.prepare('INSERT INTO versions(project,resource,source,hash,owner,task,created) VALUES (?,?,?,?,?,?,?)');
+        insert.run('initial',operation.resource,operation.before_source,operation.before_hash,operation.owner,id,now);
+        insert.run('initial',operation.resource,operation.after_source,operation.after_hash,operation.owner,id,now);
+        this.store.db.prepare("UPDATE write_operations SET status='committed',error=NULL WHERE id=?").run(id);
+        this.store.db.prepare('DELETE FROM leases WHERE project=? AND resource=? AND generation=?').run('initial',operation.resource,lease.generation);
+        this.store.event('initial','roblox.committed',{operation:id,path:meta.path,before:operation.before_hash,after:operation.after_hash});
+      });
+      return this.detail(id);
+    }catch(e){
+      this.store.db.prepare("UPDATE write_operations SET status='uncertain',error=? WHERE id=? AND status='applying'").run(e.message,id);
+      throw e;
+    }finally{this.publish('state',{});}
+  }
+  async inspectUncertain(id){
+    const op=this.detail(id);if(!['applying','uncertain'].includes(op.status))throw new AppError('Operação não está pendente.',409);
+    const selection=this.requireSelection();if(!same(selection,op.metadata))throw new AppError('Selecione a mesma sessão para inspecionar.',409);
+    const current=await this.read(op.metadata.id);
+    const observation=current.hash===op.after_hash?'after':current.hash===op.before_hash?'before':'diverged';
+    this.store.event('initial','roblox.reconciliation-observed',{operation:id,observation,hash:current.hash});
+    return {observation,hash:current.hash,blocked:true,note:'Leitura não prova que um comando remoto terminou. O bloqueio é mantido; não haverá reenvio automático.'};
+  }
+  async callAgent(name,args,actor='developer-local',coordination){
+    const allowed={studio_catalog:()=>this.catalog(),studio_read:()=>this.read(args.id),studio_propose:()=>this.propose(args,actor,coordination)};
+    if(!Object.hasOwn(allowed,name))throw new AppError('Ferramenta Roblox não permitida pelo gateway.',403);
+    return allowed[name]();
+  }
+  close(){this.bridge.close();}
+}

@@ -1,17 +1,23 @@
 import { resolve } from 'node:path';
 import { CodexClient } from './codex.mjs';
+import {toolsFor} from './roblox/agent-tools.mjs';
+import {randomUUID} from 'node:crypto';
+import {AppError,required} from './errors.mjs';
 
 export class Orchestrator {
-  constructor(store, dataDir, publish, client = new CodexClient()) {
-    this.store=store;this.dataDir=dataDir;this.publish=publish;this.client=client;
+  constructor(store, dataDir, publish, client) {
+    this.store=store;this.dataDir=dataDir;this.publish=publish;this.client=client??new CodexClient();this.coordinator=client??new CodexClient();
     this.queues=new Map();this.active=0;this.status='disconnected';
-    this.client.on('notification',message=>{
+    for(const connection of new Set([this.client,this.coordinator]))connection.on('notification',message=>{
       if(message.method==='item/agentMessage/delta') {
         const thread=message.params?.threadId;
         const row=this.store.db.prepare('SELECT conversation FROM sessions WHERE thread=?').get(thread);
         if(row)this.publish('delta',{conversation:row.conversation,text:message.params.delta});
       }
     });
+  }
+  configureGateway(origin,tokens){
+    for(const [token,role] of tokens){const client=role==='developer-local'?this.client:this.coordinator;client.gateway={origin,token,tools:toolsFor(role).map(t=>t.name)};}
   }
   async connect(){
     this.status='connecting';this.publish('state',{});
@@ -26,33 +32,56 @@ export class Orchestrator {
     next.finally(()=>{if(this.queues.get(conversation)===next)this.queues.delete(conversation);}).catch(()=>{});
     return next;
   }
-  async say(conversation,role,text,correlation) {
+  async say(conversation,role,text,correlation,{record=true}={}) {
     return this.enqueue(conversation,async()=>{
-      const thread=await this.client.thread({existing:this.store.getSession(conversation),role,workspace:resolve(this.dataDir,'workspaces',conversation)});
+      const client=conversation==='private'?this.client:this.coordinator;
+      const thread=await client.thread({existing:this.store.getSession(conversation),role,workspace:resolve(this.dataDir,'workspaces',conversation)});
       this.store.setSession(conversation,thread);
-      const answer=await this.client.say(thread,text);
-      this.store.addMessage(conversation,role,answer,correlation);
+      const answer=await client.say(thread,text);
+      if(record)this.store.addMessage(conversation,role,answer,correlation);
       this.publish('state',{});
       return answer;
     });
   }
-  async run({conversation,text,consult,sharedBrief,requestId}) {
+  assertCoordinated(){
+    const job=this.activeDeveloperJob;
+    if(!job || !this.store.db.prepare('SELECT 1 FROM consultations WHERE job=?').get(job.id))throw new AppError('A desenvolvedora precisa consultar a coordenadora antes de propor alterações.',409);
+    return job.id;
+  }
+  async consult(question){
+    const job=this.activeDeveloperJob;if(!job)throw new AppError('Não há tarefa ativa da desenvolvedora.',409);
+    required(question,'Consulta técnica',6000);
+    if(job.exchanges>=4)throw new AppError('Limite de quatro consultas nesta tarefa atingido. Continue sem novo ciclo de mensagens.',429);
+    job.exchanges++;
+    this.store.addMessage('general','Desenvolvedora → Coordenadora',question,job.id);
+    this.phase='A desenvolvedora está consultando a coordenadora…';this.publish('state',{});
+    const answer=await this.say('general','Coordenadora',`A desenvolvedora consultou você sobre a tarefa em andamento:\n${question}\nResponda à própria desenvolvedora. Discuta soluções, dependências e conflitos com objetividade. Nenhum integrante tem domínio permanente de um sistema.`,job.id);
+    this.store.db.prepare('INSERT INTO consultations VALUES (?,?,?,?,?)').run(randomUUID(),job.id,question,answer,Date.now());
+    this.phase='A desenvolvedora está continuando com a orientação recebida…';this.publish('state',{});
+    return {answer,conversation:'general',correlation:job.id};
+  }
+  async run(input){
+    if(input.conversation==='private')return this.enqueue('developer-jobs',()=>this.executeJob(input));
+    return this.executeJob(input);
+  }
+  async executeJob({conversation,text,requestId}) {
     this.active++;this.publish('state',{});
     try{
       if(this.status!=='connected')await this.connect();
       if(this.status!=='connected')throw new Error('Conecte uma conta ChatGPT no Codex antes de conversar.');
       let context='';
-      if(conversation==='private' && consult) {
-        // Apenas o resumo aprovado é compartilhado. O chat privado completo não é encaminhado.
-        this.store.addMessage('general','Desenvolvedora',sharedBrief,requestId);
-        this.publish('state',{});
-        const decision=await this.say('general','Coordenadora',`Consulta da desenvolvedora:\n${sharedBrief}\nOriente em até três parágrafos. Apenas planejamento.`,requestId);
-        context=`Contexto da consulta compartilhada, já autorizada pelo humano:\n${decision}\n\n`;
+      if(conversation==='private') {
+        this.activeDeveloperJob={id:requestId,exchanges:0};
+        this.phase='A desenvolvedora está preparando a consulta à coordenadora…';this.publish('state',{});
+        const question=await this.say('private','Desenvolvedora',`Antes de atender esta mensagem, prepare uma consulta técnica para a coordenadora. Sua resposta nesta etapa deve ser somente a pergunta e o contexto técnico mínimo, com até 2000 caracteres. O programa entregará essa pergunta automaticamente; não chame team_consult agora. Não execute a tarefa nem crie proposta nesta etapa. Não encaminhe histórico privado completo, dados pessoais ou informações alheias ao projeto. Se for uma saudação ou pedido simples, faça uma consulta curta adequada.\nMensagem do humano:\n${text}`,requestId,{record:false});
+        const result=await this.consult(question.slice(0,6000));
+        this.assertCoordinated();
+        context=`Você consultou a coordenadora automaticamente e recebeu esta resposta:\n${result.answer}\nAgora atenda a tarefa original. Se precisar discutir mais, use team_consult; a resposta retornará a esta sessão. Propostas de edição continuam sujeitas à revisão humana.\n\n`;
       }
-      await this.say(conversation,conversation==='general'?'Coordenadora':'Desenvolvedora',`${context}Mensagem do humano:\n${text}`,requestId);
+      await this.say(conversation,conversation==='private'?'Desenvolvedora':'Coordenadora',`${context}Mensagem do humano:\n${text}`,requestId);
       this.store.finishJob(requestId);
     }catch(e){this.store.finishJob(requestId,e.message);}
-    finally{this.active--;this.publish('state',{});}
+    finally{if(conversation==='private'){this.activeDeveloperJob=null;this.phase=null;}this.active--;this.publish('state',{});}
   }
-  async close(){await this.client.close();}
+  async close(){await Promise.all([...new Set([this.client,this.coordinator])].map(c=>c.close()));}
 }

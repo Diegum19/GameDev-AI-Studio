@@ -17,6 +17,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL REFERENCES projects(id), resource TEXT NOT NULL, source TEXT NOT NULL, hash TEXT NOT NULL, owner TEXT NOT NULL, task TEXT NOT NULL, created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL REFERENCES projects(id), type TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), text TEXT NOT NULL, created INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS consultations(id TEXT PRIMARY KEY, job TEXT NOT NULL REFERENCES jobs(id), question TEXT NOT NULL, answer TEXT NOT NULL, created INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS write_operations(id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), resource TEXT NOT NULL, owner TEXT NOT NULL, generation INTEGER NOT NULL, status TEXT NOT NULL, before_source TEXT NOT NULL, after_source TEXT NOT NULL, before_hash TEXT NOT NULL, after_hash TEXT NOT NULL, metadata TEXT NOT NULL, error TEXT, created INTEGER NOT NULL);
+      CREATE UNIQUE INDEX IF NOT EXISTS active_write ON write_operations(project,resource) WHERE status IN ('applying','uncertain');
     `);
   }
   transaction(fn) {
@@ -26,7 +29,7 @@ export class Store {
   }
   bootstrap() {
     this.db.prepare('INSERT OR IGNORE INTO projects VALUES (?,?)').run('initial','Meu primeiro jogo');
-    for (const [id,name,kind] of [['private','Minha desenvolvedora','private'],['general','Sala da equipe','shared']])
+    for (const [id,name,kind] of [['private','Minha desenvolvedora','private'],['general','Sala da equipe','shared'],['coordinator-private','Minha coordenadora','private']])
       this.db.prepare('INSERT OR IGNORE INTO conversations VALUES (?,?,?,?,?)').run(id,'initial',name,kind,'local');
     this.db.prepare("UPDATE jobs SET status='interrupted',error='Aplicativo reiniciado durante a tarefa. Confira o histórico antes de tentar novamente.' WHERE status='running'").run();
   }
@@ -74,6 +77,8 @@ export class Store {
     if (!Number.isSafeInteger(ttl) || ttl < 1000 || ttl > 300000) throw new AppError('Duração de reserva inválida.');
     return this.transaction(() => {
       const now = this.clock();
+      const uncertain=this.db.prepare("SELECT resource FROM write_operations WHERE project=? AND status IN ('applying','uncertain')").all(project);
+      if(uncertain.some(l=>l.resource===resource || l.resource.startsWith(`${resource}/`) || resource.startsWith(`${l.resource}/`)))throw new AppError('Recurso com escrita em andamento ou resultado incerto. Reconcilie antes de reservar.',409);
       this.db.prepare('DELETE FROM leases WHERE expires<=?').run(now);
       const leases = this.db.prepare('SELECT * FROM leases WHERE project=?').all(project);
       const collision = leases.find(l => l.resource===resource || l.resource.startsWith(`${resource}/`) || resource.startsWith(`${l.resource}/`));
@@ -97,11 +102,30 @@ export class Store {
   release(lease) {
     return this.transaction(() => {
       this.validateLease(lease);
+      this.assertNoWrite(lease.project,lease.resource);
       this.db.prepare('DELETE FROM leases WHERE project=? AND resource=?').run(lease.project,lease.resource);
       this.event(lease.project,'lease.released',{resource:lease.resource,owner:lease.owner});
     });
   }
   latest(project, resource) { return this.db.prepare('SELECT * FROM versions WHERE project=? AND resource=? ORDER BY id DESC LIMIT 1').get(project,resource) ?? null; }
+  assertNoWrite(project,resource){
+    if(this.db.prepare("SELECT 1 FROM write_operations WHERE project=? AND resource=? AND status IN ('applying','uncertain')").get(project,resource))throw new AppError('Escrita pendente de verificação. Não libere nem transfira a reserva.',409);
+  }
+  renew(lease,ttl=60000){
+    if(!Number.isSafeInteger(ttl)||ttl<1000||ttl>300000)throw new AppError('Duração inválida.');
+    return this.transaction(()=>{this.validateLease(lease);this.assertNoWrite(lease.project,lease.resource);this.db.prepare('UPDATE leases SET expires=? WHERE project=? AND resource=?').run(this.clock()+ttl,lease.project,lease.resource);return {...this.db.prepare('SELECT * FROM leases WHERE project=? AND resource=?').get(lease.project,lease.resource)};});
+  }
+  transfer(lease,owner,task){
+    required(owner,'Novo agente');required(task,'Nova tarefa');
+    return this.transaction(()=>{
+      const before=this.validateLease(lease);this.assertNoWrite(lease.project,lease.resource);
+      const generation=before.generation+1;
+      this.db.prepare('UPDATE generations SET generation=? WHERE project=? AND resource=?').run(generation,lease.project,lease.resource);
+      this.db.prepare('UPDATE leases SET owner=?,task=?,generation=? WHERE project=? AND resource=?').run(owner,task,generation,lease.project,lease.resource);
+      this.event(lease.project,'lease.transferred',{resource:lease.resource,from:lease.owner,to:owner,generation});
+      return {...this.db.prepare('SELECT * FROM leases WHERE project=? AND resource=?').get(lease.project,lease.resource)};
+    });
+  }
   // Apenas armazenamento interno. Não executa escrita no Studio.
   saveSnapshot(lease, source, expectedHash = null) {
     if(typeof source!=='string' || source.length>1_000_000)throw new AppError('Snapshot inválido.');

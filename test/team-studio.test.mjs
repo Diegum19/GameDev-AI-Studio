@@ -52,7 +52,7 @@ test('fila: resultado incerto nunca passa a vez, inclusive após expiração e r
   const f=await fixture(t);await task(f,0);await task(f,1);const op=await propose(f,0);await propose(f,1);await f.members[1].client.request('/worker/park',{worker:true,body:{taskId:f.members[1].task.id}});
   f.bridge.timeout=true;await assert.rejects(f.hub.studio.apply(op.id),/Timeout/);assert.throws(()=>f.hub.studio.dismiss(op.id),/não enviada/);
   const now=f.hub.database.clock()+1000000;f.hub.database.clock=()=>now;f.hub.studio.work.reconcile();
-  assert.equal(f.hub.studio.work.state().find(r=>r.id===op.metadata.team.workId).status,'blocked');assert.equal(f.bridge.calls,1);
+  assert.equal(f.hub.studio.work.state().find(r=>r.id===op.metadata.team.workId).status,'blocked');assert.match(f.hub.studio.work.state().find(r=>r.id===op.metadata.team.workId).instruction,/incerto/);assert.equal(f.bridge.calls,1);
   await f.hub.close();f.hub=await startTeamHub({dataDir:join(f.dir,'central'),studioGateway:f.gateway,coordinator:fakeCoordinator,pollMs:20});
   f.hub.studio.work.reconcile();assert.equal(f.hub.studio.work.state().filter(r=>r.status==='blocked').length,1);assert.equal(f.hub.studio.work.state().filter(r=>r.status==='granted').length,0);assert.equal(f.gateway.detail(op.id).status,'uncertain');
 });

@@ -38,7 +38,11 @@ export class WorkQueue {
     });this.studio.changed();return this.public(result);
   }
   forTask(task){return this.rows().find(r=>r.task===task&&[...active,'waiting'].includes(r.status));}
-  public(row){if(!row)return null;return{id:row.id,label:row.label,status:row.status,expires:row.expires,waiting:row.status==='waiting',instruction:row.status==='waiting'?'Aguarde sua vez. Não prepare código; o programa retomará a tarefa com nova consulta e leitura após liberar.':'Reserva temporária concedida. Leia a fonte atual antes de propor.'};}
+  public(row){
+    if(!row)return null;
+    const instructions={waiting:'Aguarde sua vez. Não prepare código; o programa retomará a tarefa com nova consulta e leitura após liberar.',granted:'Reserva temporária concedida. Leia a fonte atual antes de propor.',review:'Proposta aguardando revisão humana; o recurso permanece reservado.',blocked:'Escrita em andamento ou resultado incerto. Não prepare nem aplique outra alteração.',expired:'Reserva expirada; a proposta antiga não pode ser aplicada.',released:'Etapa concluída e recurso liberado.',canceled:'Reserva cancelada; consulte a coordenadora antes de iniciar outra etapa.'};
+    return{id:row.id,label:row.label,status:row.status,expires:row.expires,waiting:row.status==='waiting',instruction:instructions[row.status]??'Reserva indisponível.'};
+  }
   assert(id,task,share,script){const row=this.db.prepare('SELECT * FROM work_queue WHERE id=?').get(id);if(row?.status==='blocked')throw new AppError('Resultado incerto: recurso continua bloqueado, sem liberação automática.',409);if(!row||row.task!==task||row.share!==share||!active.includes(row.status)||row.status==='blocked'||row.expires<=this.database.clock()||!JSON.parse(row.keys).includes('script:'+script))throw new AppError('Reserva de trabalho encerrada ou aguardando a vez. Solicite nova etapa.',409);return row;}
   park(member,boot,taskId){return this.database.transaction(()=>{const task=this.database.ownedTask(member,taskId,boot),row=this.forTask(taskId);if(task.status==='waiting-resource')return{waiting:true};if(task.status!=='running'||row?.status!=='waiting')throw new AppError('Tarefa sem espera de recurso.',409);this.db.prepare("UPDATE tasks SET status='waiting-resource',updated=? WHERE id=?").run(this.database.clock(),taskId);this.database.event(member.id,'task');return{waiting:true};});}
   reconcile(){

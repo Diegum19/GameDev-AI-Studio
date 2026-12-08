@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GameDev AI Studio</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/roblox.css"><link rel="stylesheet" href="/team.css"></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GameDev AI Studio</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/roblox.css"><link rel="stylesheet" href="/team.css"><link rel="stylesheet" href="/dashboard.css"></head>
 <body>
 <aside class="sidebar">
   <div class="brand"><span class="brandmark">G<span>↗</span></span><div>GameDev <b>AI Studio</b><small>Crie junto. Construa melhor.</small></div></div>
   <div class="project"><span class="project-icon">◇</span><div><small>PROJETO ATUAL</small><strong id="project-name">Meu primeiro jogo</strong></div></div>
   <p class="nav-label">ESPAÇO DE TRABALHO</p>
   <nav aria-label="Principal">
-    <button class="nav active" data-view="chat"><span>◫</span>Conversas<span class="nav-end">↗</span></button>
+    <button class="nav active" data-view="overview"><span>◈</span>Painel do projeto</button>
+    <button class="nav" data-view="chat"><span>◫</span>Conversas<span class="nav-end">↗</span></button>
     <button class="nav" data-view="memory"><span>▤</span>Memória do projeto</button>
     <button class="nav" data-view="resources"><span>⌘</span>Recursos e reservas</button>
     <button class="nav" data-view="progress"><span>◷</span>Desenvolvimento</button>
@@ -16,11 +17,18 @@
   <button class="conversation selected" data-conversation="private"><span class="avatar developer">D</span><div>Minha desenvolvedora<small>Conversa particular</small></div><span class="dot"></span></button>
   <button class="conversation" data-conversation="coordinator-private"><span class="avatar coordinator">C</span><div>Minha coordenadora<small>Conversa particular</small></div></button>
   <button class="conversation" data-conversation="general"><span class="avatar team">✳</span><div>Sala da equipe<small>Discussões compartilhadas</small></div></button>
-  <div class="sidebar-bottom"><div class="local-tag"><span class="dot green"></span>Espaço local <span>Windows</span></div><div class="profile"><span class="avatar human">D</span><div>Diego<small>Administrador deste computador</small></div><button id="theme" class="icon-button" aria-label="Alternar tema">◐</button></div></div>
+  <div class="sidebar-bottom"><div class="local-tag"><span class="dot green"></span><span id="sidebar-mode">Espaço local</span></div><div class="profile"><span class="avatar human">D</span><div><span id="sidebar-name">Diego</span><small id="sidebar-role">Seu espaço de trabalho</small></div><button id="theme" class="icon-button" aria-label="Alternar tema">◐</button></div></div>
 </aside>
 <main>
-  <header><div class="breadcrumb">Meu primeiro jogo <span>/</span> <b id="breadcrumb">Conversas</b></div><div class="header-right"><span class="version">PRÉVIA 0.5</span><span id="connection" class="connection">Codex desconectado</span><button id="connect" class="button subtle">Conectar Codex</button></div></header>
-  <section id="chat-view" class="view active-view">
+  <header><div class="breadcrumb">Meu primeiro jogo <span>/</span> <b id="breadcrumb">Painel do projeto</b></div><div class="header-right"><span class="version">PRÉVIA 0.6</span><span id="connection" class="connection">Codex desconectado</span><button id="connect" class="button subtle">Conectar Codex</button></div></header>
+  <section id="overview-view" class="view active-view overview-view">
+    <div class="overview-heading"><div><div class="eyebrow">SEU PRÓXIMO JOGO COMEÇA AQUI</div><h1>Seu estúdio, no ritmo da equipe.</h1><p id="overview-subtitle">Uma ideia, uma equipe e espaço para construir.</p></div><span id="overview-mode" class="mode-badge">Seu espaço local</span></div>
+    <div class="overview-hero"><div><span class="hero-kicker">VAMOS CONSTRUIR ALGO?</span><h2>Da ideia ao jogo,<br>uma conversa de cada vez.</h2><p>Comece sozinho ou crie junto. Sua desenvolvedora conversa com a coordenadora e continua a tarefa com você.</p><div class="hero-actions"><button class="button primary" data-conversation="private">Conversar com minha IA <span>↗</span></button><button class="button subtle" data-view="resources">Abrir espaço Roblox</button></div></div><div class="hero-orbit" aria-hidden="true"><div class="orbit orbit-outer"></div><div class="orbit orbit-inner"></div><span class="orbit-node node-one">D</span><span class="orbit-node node-two">D</span><span class="orbit-node node-three">D</span><span class="orbit-center">C<small>COORDENAÇÃO</small></span><span class="orbit-caption">Cada pessoa no seu ritmo.<br>Todos no mesmo projeto.</span></div></div>
+    <div class="overview-metrics"><article><span>Desenvolvedoras trabalhando</span><strong id="metric-working">0</strong><small>Tarefas em andamento</small></article><article><span>Ociosas e conectadas</span><strong id="metric-idle">0</strong><small>Podem receber pedidos de ajuda</small></article><article><span>Propostas para revisar</span><strong id="metric-review">0</strong><small>Aplicação depende de você</small></article><article><span>Minhas tarefas pendentes</span><strong id="metric-tasks">0</strong><small>Em execução ou na fila</small></article></div>
+    <div class="overview-grid"><section class="overview-panel"><div class="panel-heading"><h2>O pulso da equipe</h2><span id="overview-team-count"></span></div><div id="overview-people"></div><p id="overview-availability" class="availability-note"></p><button class="text-button" data-view="team">Equipe e conexão <span>↗</span></button></section><section class="overview-panel"><div class="panel-heading"><h2>Minhas tarefas</h2><span>Histórico particular</span></div><div id="overview-jobs" class="overview-list"></div><button class="text-button" data-conversation="private">Abrir minha conversa <span>↗</span></button></section>
+    <section class="overview-panel"><div class="panel-heading"><h2>Prontas para sua revisão</h2><span>Roblox Studio</span></div><div id="overview-changes" class="overview-list"></div><div class="studio-connection"><span class="studio-symbol">◇</span><div><strong id="overview-studio">Nenhum Studio selecionado</strong><p id="overview-studio-note">Somente leitura</p></div></div><button class="text-button" data-view="resources">Ver recursos e propostas <span>↗</span></button></section><section class="overview-panel"><div class="panel-heading"><h2>O que ficou combinado</h2><span>Memória compartilhada</span></div><div id="overview-decisions" class="overview-list"></div><button class="text-button" data-view="memory">Abrir memória do projeto <span>↗</span></button></section></div>
+  </section>
+  <section id="chat-view" class="view">
     <div class="workspace-heading"><div><div class="eyebrow">IDEIAS EM MOVIMENTO</div><h1 id="chat-title">Minha desenvolvedora</h1><p id="chat-subtitle">Um espaço para transformar suas ideias em um plano de jogo.</p></div><span class="privacy" id="privacy">♧ Particular</span></div>
     <div class="chat-layout"><div class="chat-column"><div class="chat-toolbar"><span class="avatar developer">D</span><div><strong id="agent-title">Desenvolvedora</strong><small id="agent-status">Pronta para conectar</small></div><span class="mode">Conversa e planejamento</span></div>
       <div id="messages" class="messages" aria-live="polite"></div>

@@ -13,7 +13,7 @@ export async function serveMcp(message,gateway,role,team){
   const error=(code,text)=>({jsonrpc:'2.0',id,error:{code,message:text}});
   if(message?.jsonrpc!=='2.0'||typeof message.method!=='string')return error(-32600,'Requisição MCP inválida.');
   if(message.method==='notifications/initialized')return null;
-  if(message.method==='initialize')return result({protocolVersion:'2024-11-05',capabilities:{tools:{listChanged:false}},serverInfo:{name:'GameDev Roblox Guard',version:'0.5.0'}});
+  if(message.method==='initialize')return result({protocolVersion:'2024-11-05',capabilities:{tools:{listChanged:false}},serverInfo:{name:'GameDev Roblox Guard',version:'0.6.0'}});
   if(message.method==='ping')return result({});
   if(message.method==='tools/list')return result({tools:toolsFor(role)});
   if(message.method!=='tools/call')return error(-32601,'Método não permitido.');

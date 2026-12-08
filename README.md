@@ -2,7 +2,11 @@
 
 Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas. Base: Codex App Server oficial, interface própria em português e coordenação persistente.
 
-## Prévia 0.5
+## Prévia 0.6
+
+- Trabalhe com uma, duas ou três desenvolvedoras online. Ociosidade e desconexão são estados distintos; não é preciso esperar os três amigos. Ajuda automática prioriza quem está livre. Sem colega disponível, a desenvolvedora continua com a coordenadora e registra a pendência, sem inventar resposta.
+- Novo painel inicial com equipe, atividade, suas tarefas, propostas e memória. Temas claro/escuro e layout adaptado à largura da janela. Contadores vêm do estado do aplicativo; títulos privados de colegas não aparecem no painel.
+- Turnos de IA são iniciados por tarefas e pedidos de ajuda, sem conversas disparadas por temporizador em agentes ociosos. [Funcionamento e evidências](docs/TEAM_AVAILABILITY.md).
 
 - A desenvolvedora SEMPRE consulta a coordenadora automaticamente, recebe a resposta e continua sua tarefa. Você acompanha a discussão na sala coletiva e recebe a resposta final no seu chat. Não precisa clicar para consultar nem escrever resumos.
 - team_consult permite aprofundar a discussão, com limite de quatro consultas por tarefa. Sem consulta concluída a IA não consegue preparar propostas de código.
@@ -20,7 +24,7 @@ O fluxo passou com três executores em processos separados, quatro papéis Codex
 
 ## Abrir
 
-Instalador: dist/GameDev AI Studio Setup 0.5.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex ainda não está incluído no instalador.
+Instalador: dist/GameDev AI Studio Setup 0.6.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex ainda não está incluído no instalador.
 
 Para colaboração, abra **Equipe e conexão**. Um PC cria a central; os outros entram com endereço HTTPS privado e convite individual. Mantenha o aplicativo aberto na central. O assistente não configura a rede automaticamente nesta versão. [Conexão e evidências](docs/TEAM_NETWORK.md).
 
@@ -50,6 +54,9 @@ Node >=24.13, pnpm e Codex. Dependências fixadas no lockfile.
 - pnpm test:team
 - pnpm test:team:codex
 - pnpm test:team:ui
+- pnpm test:team:availability:ui
+- pnpm test:team:codex --workers=1
+- pnpm test:team:codex --workers=2
 - pnpm test:team:roblox
 - pnpm test:team:roblox:codex --studio=ID-DO-STUDIO-DE-TESTE
 - pnpm test:teamcreate

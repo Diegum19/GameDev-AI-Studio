@@ -1,4 +1,6 @@
-# Controles e limites — 0.5
+# Controles e limites — 0.6
+
+- Presença e resultados de ajuda não contêm títulos/conteúdo de chats privados das colegas. Uma espera interna não renova heartbeat. Indisponibilidade e prazo de ajuda são resultados persistentes, sem reagendar modelos em repetição de requisição; consulta tardia e ajuda órfã são recusadas. Interrupção de tarefa não libera reserva de escrita incerta. [Detalhes](TEAM_AVAILABILITY.md).
 
 - Painel, MCP e central escutam somente em loopback. Apenas a central de conversação pode ser encaminhada por HTTPS privado. Tailscale não foi autenticado/configurado automaticamente.
 - Convites de uso único expiram em dez minutos; três integrantes ativos no máximo. Credenciais humano/executor distintas, armazenadas como SHA-256 na central. Revogação invalida autenticação, tarefas e requisições em espera.

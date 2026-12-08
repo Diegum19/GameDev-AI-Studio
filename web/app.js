@@ -1,15 +1,16 @@
 import {createTeamUI} from './team.js';
 import {createCollaborationUI} from './collaboration.js';
+import {createDashboard} from './dashboard.js';
 const $=selector=>document.querySelector(selector);
 let token=location.hash.slice(1)||sessionStorage.getItem('gamedev-session');
 if(token)sessionStorage.setItem('gamedev-session',token);
 history.replaceState(null,'',location.pathname);
-let state,conversation='private',view='chat',noticeTimer,refreshVersion=0;
+let state,conversation='private',view='overview',noticeTimer,refreshVersion=0;
 let selectedScript=null,reviewedOperation=null;
 if(localStorage.getItem('gamedev-theme')==='light')document.body.classList.add('light');
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,7000);}
 async function api(path,body){const response=await fetch(`/api/${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const value=await response.json();if(!response.ok)throw new Error(value.error);return value;}
-function showView(name){view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento',team:'Equipe e conexão'}[name];if(name==='resources'&&['local','host'].includes(state?.team?.mode??'local'))collaborationUI.load();}
+function showView(name){view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={overview:'Painel do projeto',chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento',team:'Equipe e conexão'}[name];if(name==='resources'&&['local','host'].includes(state?.team?.mode??'local'))collaborationUI.load();}
 document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>showView(button.dataset.view));
 document.querySelectorAll('[data-conversation]').forEach(button=>button.onclick=()=>{conversation=button.dataset.conversation;showView('chat');renderConversation().catch(e=>notice(e.message));});
 $('#open-memory').onclick=()=>showView('memory');
@@ -42,6 +43,7 @@ async function refresh(){
   const connected=state.runtime.status==='connected';$('#connection').textContent=connected?'Codex conectado':state.runtime.status==='connecting'?'Conectando…':'Codex desconectado';$('#connect').textContent=connected?'Verificar conexão':'Conectar Codex';$('#agent-status').textContent=state.runtime.active?'Trabalhando na conversa':connected?'Sessão disponível':'Pronta para conectar';
   teamUI.render(state);
   collaborationUI.render(state);
+  dashboard.render(state);
   $('#memory-preview').textContent=state.decisions[0]?.text??'As decisões que você registrar aparecerão aqui.';
   const decisions=$('#decisions');decisions.replaceChildren();for(const decision of state.decisions){const item=element('article','decision');item.append(element('p','',decision.text),element('small','',new Date(decision.created).toLocaleString('pt-BR')));decisions.append(item);}
   renderRobloxState();
@@ -60,6 +62,7 @@ async function events(){
 }
 const teamUI=createTeamUI({api,refresh,notice,element});
 const collaborationUI=createCollaborationUI({api,element,notice,scriptId:()=>selectedScript?.id});
+const dashboard=createDashboard({element,go:(action,id)=>{if(action==='conversation'){conversation=id;showView('chat');renderConversation().catch(e=>notice(e.message));}else if(action==='operation'){showView('resources');openOperation(id).catch(e=>notice(e.message));}}});
 refresh().then(events).catch(e=>notice(e.message));
 
 const operationStatus={prepared:'Aguardando revisão',applying:'Aplicando e verificando',committed:'Aplicada e verificada',rejected:'Recusada pelo Studio',uncertain:'Resultado incerto · recurso bloqueado'};

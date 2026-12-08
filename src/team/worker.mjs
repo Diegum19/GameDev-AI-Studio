@@ -10,8 +10,8 @@ import {teamStudioTools} from './studio.mjs';
 const q={type:'string',maxLength:6000};
 export const TEAM_TOOLS=[
   {name:'team_consult',description:'Converse automaticamente com a coordenadora sobre a tarefa atual. Envie só contexto técnico necessário.',inputSchema:{type:'object',properties:{question:q},required:['question'],additionalProperties:false}},
-  {name:'team_ask_peer',description:'Peça ajuda a outra IA desenvolvedora. Ela consulta a coordenadora, responde e a ajuda retorna a você, sem encaminhamento humano. Use memberId="auto" para escolher uma colega conectada.',inputSchema:{type:'object',properties:{question:q,memberId:{type:'string',maxLength:100}},required:['question','memberId'],additionalProperties:false}},
-  {name:'team_status',description:'Consulte integrantes conectados e decisões compartilhadas do projeto.',inputSchema:{type:'object',properties:{},additionalProperties:false}}
+  {name:'team_ask_peer',description:'Peça ajuda a outra IA desenvolvedora. Ela consulta a coordenadora e a ajuda retorna sem encaminhamento humano. Use memberId="auto" para priorizar colega ociosa. Se available=false, continue com a coordenadora e registre a pendência; não invente resposta nem espere todas as colegas.',inputSchema:{type:'object',properties:{question:q,memberId:{type:'string',maxLength:100}},required:['question','memberId'],additionalProperties:false}},
+  {name:'team_status',description:'Consulte disponibilidade e atividade das colegas (ociosa, trabalhando, ajudando ou offline) e decisões compartilhadas, sem conteúdo dos chats privados.',inputSchema:{type:'object',properties:{},additionalProperties:false}}
 ].map(t=>({...t,annotations:{readOnlyHint:t.name==='team_status',destructiveHint:false,openWorldHint:t.name!=='team_status',idempotentHint:true}}));
 
 export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFactory,onStatus=()=>{}}={}){

@@ -1,4 +1,22 @@
-# Continuidade — prévia 0.5, 07/12/2026
+# Continuidade — prévia 0.6
+
+## Equipe dinâmica e novo painel
+
+Diego confirmou que pode haver uma, duas ou três desenvolvedoras trabalhando, com colegas ociosas ou offline. Não exigir participação simultânea das três. A coordenadora continua obrigatória antes de toda tarefa/ajuda, acionada pela própria IA/programa, sem clique para encaminhar consulta.
+
+Roster separa offline, ociosa, na fila, trabalhando, ajudando e trabalhando/ajudando. Ajuda auto prioriza menor carga e colegas livres. Indisponibilidade e prazo de ajuda retornam resultado explícito, persistido por autora/tarefa/payload; repetição não agenda outra IA. Queda, revogação, fim da origem e ajuda órfã interrompem a execução antiga. Esperas internas não renovam presença; consulta tardia não publica orientação válida. Nenhuma interrupção libera reserva de escrita incerta.
+
+Novo painel inicial mostra métricas reais de atividade, equipe, tarefas do próprio humano, propostas em revisão e memória compartilhada. Atalhos abrem a conversa ou revisão correspondente. Conteúdo/títulos privados das colegas não entram no roster/painel. Layout e tipografia foram revistos; temas claro/escuro e larguras 1000/1280/1440 verificadas. Login conferido no início da tarefa passa a aparecer na interface automaticamente. O gráfico de papéis é decorativo, sem afirmar quatro modelos ativos.
+
+77 testes convencionais aprovados. Novos casos cobrem equipes de 1/2/3, atividade simultânea, ajuda entre ocupadas, ociosidade sem turnos de IA, prioridade, timeout, desconexão explícita/silenciosa, persistência, privacidade, consulta tardia, ajuda órfã após reiniciar e proposta antiga recusada sem soltar reserva. Provas Codex reais com um e dois executores passaram: consulta obrigatória, continuação sem colegas, ajuda de colega ociosa e respostas no chat correto. Três processos/IA simulada e regressão Electron também passaram. As provas visuais simulam IA/login/Studio explicitamente; os testes Codex reais usam apenas o login local, sem validar os PCs/contas dos amigos.
+
+Relatórios privados: .local/team-real-1-proof.json, team-real-2-proof.json, team-simulation-3-proof.json, availability-ui-proof.json e capturas overview-*-06.png. Comandos e detalhes em [Equipe dinâmica](TEAM_AVAILABILITY.md). Não enviar evidências privadas ao Git.
+
+Instalador NSIS 0.6.0 gerado (121.715.376 bytes), sem instalação no perfil real. Executável empacotado abriu uma cópia isolada do perfil de teste 0.5 e passou após reiniciar: identidade/membro, mensagem privada, decisão e dois relatórios preservados; novo schema peer_results criado, login ChatGPT verificado, inventários 6/2/2 e escrita desabilitada. Relatório privado .local/migration-06-proof.json. Os 32 arquivos de runtime/interface/manifesto do ASAR correspondem ao código nos campos relevantes. SHA-256 do instalador: `198316630AC31A9E0680D594F421F77A57E55B59DC5BDF3EEC1D4727C6998E28`.
+
+Permanecem pendentes: Team Create com colaboradores independentes, escrita cloud, objetos, restauração por versão/backup integral, sistemas protegidos/dependências, vários jogos isolados, runtime integrado, rede física e armazenamento seguro de credenciais. Esta etapa não libera essas capacidades. Nenhuma alteração no jogo real ou nas configurações globais do usuário.
+
+## Fundação anterior: prévia 0.5
 
 ## Avanço atual: laboratório Team Create
 

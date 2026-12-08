@@ -1,6 +1,9 @@
-# Roteiro atual — 0.5
+# Roteiro atual — 0.6
 
 ## Entregue
+
+- Equipes dinâmicas com uma, duas ou três desenvolvedoras online; ajuda prioriza colegas ociosas e retorna indisponibilidade explícita sem bloquear no número de pessoas. Fila, presença e resultados de ajuda persistem sem reexecutar turnos.
+- Painel do projeto com disponibilidade, tarefas privadas do próprio humano, revisão de propostas e memória; temas e layout adaptável. Login verificado por tarefa aparece na interface automaticamente.
 
 - Pesquisa inicial de 13 bases, revisões/licenças e escolha do Codex App Server oficial.
 - Codex real, threads persistentes e retomada após reiniciar.

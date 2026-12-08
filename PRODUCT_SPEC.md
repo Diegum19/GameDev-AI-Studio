@@ -191,6 +191,8 @@ Criar `docs/REUSE_AUDIT.md` com comparação, links, revisões, evidências do c
 
 ### 6.2. Conversas e agentes
 
+- A equipe pode trabalhar com uma, duas ou três desenvolvedoras ativas. Não exigir que todos estejam online. Uma colega ociosa pode receber ajuda técnica automaticamente, consultando antes a coordenadora; uma colega offline não bloqueia o trabalho das demais. Ausência ou interrupção de ajuda deve ser explícita, sem inventar resposta nem reiniciar turnos automaticamente. O painel distingue presença do PC, trabalho próprio e ajuda a colegas. Agentes ociosos não geram turnos de modelo por iniciativa de um temporizador.
+
 - Decisão esclarecida por Diego em 07/12/2026: a própria IA desenvolvedora deve SEMPRE consultar automaticamente a coordenadora antes de prosseguir com a tarefa. Nenhum botão ou resumo digitado pelo humano deve ser exigido para iniciar essa consulta. As IAs podem continuar a discussão e pedir ajuda; humanos acompanham e participam da sala coletiva.
 - Além do chat com a desenvolvedora e da sala coletiva, oferecer conversa privada independente entre o humano e a coordenadora.
 - Chat individual e chat coletivo, threads e menções.

@@ -1,5 +1,13 @@
 # Alterações
 
+## 0.6.0
+
+- Equipes com uma, duas ou três desenvolvedoras online, estados separados de ociosidade/trabalho/ajuda/offline e prioridade para colega livre.
+- Continuação com a coordenadora quando a ajuda não está disponível; resultado persistente, sem turno duplicado em reenvio.
+- Expiração de presença sem renovação por espera interna, recusa de consulta tardia e ajuda órfã, preservando reservas de escrita.
+- Painel do projeto com atividade, tarefas particulares, revisão e memória; tipografia, temas claro/escuro e layout adaptável.
+- 77 testes; provas Codex reais com um/dois executores locais; provas visuais com IA/Studio simulados explicitamente. Escrita Team Create permanece bloqueada.
+
 ## 0.2.0 — 07/12/2026
 
 - Consulta automática obrigatória entre desenvolvedora e coordenadora, discussão adicional por team_consult e chat privado separado com a coordenadora.

@@ -18,6 +18,8 @@ Roblox autenticado: enumeração real vazia e GetAsync sem valor no laboratório
 
 Electron/DPAPI: 13 verificações de novos fluxos, chave temporária limpa em falha, revisão humana sem reenvio e larguras 720/1000/1440; Studio e dados explicitamente simulados nessa prova. Evidências: .local/011-tests-final.log, 011-native-recovery-advanced.json, 011-recovery-advanced-ui.json, 011-asset-delivery-real.json. [Procedimento e limites](RECOVERY_ADVANCED_011.md).
 
+Instalador local 0.11.0 gerado, sem instalação no perfil real ou envio ao GitHub: 288.108.753 bytes, sem assinatura. SHA-256: `f08a75a02b717021a38add2a73760e0fe108f10fc21b4519f588f694733539a8`. Os 69 arquivos de fontes/avisos do ASAR conferiram e o runtime oficial foi verificado. Executável abriu e reiniciou uma cópia isolada do perfil de teste 0.10, preservando identidade, conversa/correlação, nome, dois relatórios e backup/cópia; login ChatGPT conectado, ferramentas 8/6/3 e escrita desabilitada. Evidências: .local/011-package-proof.json, 011-migration-proof.json e 011-installer.json. Publicação/distribuição ficam com Diego.
+
 Limites continuam explícitos: cobertura de referências conhecidas, dados que mudam durante captura, ordered explícitos, operações antigas não rastreadas, classes/propriedades fora da lista, sem exclusão destrutiva nem restauração automática sobre jogadores em produção. São limites de segurança/escopo, não integrações simuladas apresentadas como completas.
 
 ---

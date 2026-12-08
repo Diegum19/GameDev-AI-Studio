@@ -1,6 +1,9 @@
-# Roteiro atual — 0.6
+# Roteiro atual — 0.7
 
 ## Entregue
+
+- Backup completo do arquivo salvo de um lugar, cofre privado com integridade e restauração como cópia separada. Sem sobrescrever o original, publicar ou alegar cobertura de DataStores/arquivos externos.
+- Restauração revisada de ModuleScript em sua sessão identificada; revisão do histórico impede reaproveitar propostas antigas após A → B → A. Reserva, CAS, journal e incerteza preservados. Prova no Studio real e rede simulada em três processos.
 
 - Equipes dinâmicas com uma, duas ou três desenvolvedoras online; ajuda prioriza colegas ociosas e retorna indisponibilidade explícita sem bloquear no número de pessoas. Fila, presença e resultados de ajuda persistem sem reexecutar turnos.
 - Painel do projeto com disponibilidade, tarefas privadas do próprio humano, revisão de propostas e memória; temas e layout adaptável. Login verificado por tarefa aparece na interface automaticamente.
@@ -22,7 +25,7 @@
 ## Próximas fases
 
 1. Completar experimentos com colaboradores independentes em Team Create, replicação/Drafts e mudanças concorrentes. O laboratório cloud de uma conta, diagnóstico persistente e 12 simulações já existem; não provam sincronização distribuída. Manter cloud somente leitura até comprovar os critérios de docs/TEAM_CREATE_VALIDATION.md.
-2. Recuperação definitiva de incidentes, restauração por versão e backups integrais; revisão de dependências e sistemas protegidos.
+2. Recuperação definitiva de incidentes, identidade persistente entre sessões, backup externo/experiência multi-place; revisão de dependências e sistemas protegidos. Backup do arquivo do lugar e restauração por versão na sessão local já entregues em 0.7.
 3. Operações de objetos com alvos/escopo explícitos, pai/filho e snapshots estruturados. Não expor Luau arbitrário às IAs.
 4. Validar três computadores físicos/contas individuais por HTTPS privado; assistente de rede e isolamento de jogos/equipes. Comunicação, autenticação e ajuda automática já têm prova local em processos separados.
 5. Runtime integrado ao instalador, login guiado, armazenamento seguro de credenciais e atualização preservando dados.

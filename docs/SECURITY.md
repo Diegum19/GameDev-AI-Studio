@@ -1,4 +1,6 @@
-# Controles e limites — 0.6
+# Controles e limites — 0.7
+
+- Backup guarda o arquivo salvo inteiro como dado, com escrita exclusiva, fsync e SHA-256. Restauração integral gera cópia separada; corrupção/incompletude bloqueiam exportação. Fonte de script restaurada exige nova revisão, mesma identidade, CAS e revisão do histórico. Nada libera incerteza ou escrita cloud. Cofre não é criptografado nem cobre arquivos externos/DataStores. [Escopo e provas](RECOVERY.md).
 
 - Presença e resultados de ajuda não contêm títulos/conteúdo de chats privados das colegas. Uma espera interna não renova heartbeat. Indisponibilidade e prazo de ajuda são resultados persistentes, sem reagendar modelos em repetição de requisição; consulta tardia e ajuda órfã são recusadas. Interrupção de tarefa não libera reserva de escrita incerta. [Detalhes](TEAM_AVAILABILITY.md).
 

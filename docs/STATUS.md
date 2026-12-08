@@ -1,4 +1,24 @@
-# Continuidade — prévia 0.6
+# Continuidade — prévia 0.7
+
+## Backup do arquivo completo e restauração protegida
+
+Backup humano de .rbxl/.rbxlx guarda os bytes completos do arquivo salvo em cofre local privado, com limite de 128 MiB, identidade/versão, criação exclusiva, fsync e SHA-256. Repetição não duplica nem substitui conteúdo diferente; arquivo corrompido/incompleto bloqueia a restauração. Voltar uma versão gera outra cópia para baixar/abrir separadamente. O original e versões mais novas permanecem preservados. Importar exige arquivo previamente salvo; não captura mudanças ainda abertas nem inclui DataStores/outros lugares/arquivos externos de assets.
+
+ModuleScript da sessão identificada pode ser restaurado por nova proposta humana: snapshot de origem validado, fonte atual conferida, diff e aprovação separada. Aplicação usa reserva/CAS/journal/releitura e cria novos snapshots. A revisão do histórico bloqueia propostas antigas mesmo quando a fonte volta ao mesmo texto (A → B → A). Resultado incerto não é desbloqueado. Nomes/caminhos não são usados para remapear snapshots entre DataModels após reabrir o Studio.
+
+Cofre, versões e restaurações são capacidades humanas da central/local; não foram acrescentadas às IAs. Snapshots privados da central não aparecem no desktop dos integrantes. Coordenação automática continua obrigatória para tarefas e ajudas das desenvolvedoras. Team Create/publicados continuam sem escrita.
+
+96 testes convencionais aprovados. Rede simulada em três processos, com 40 ms de atraso e perda da resposta de aplicação, passou com Studio/arquivo/IA simulados e com Studio/arquivos reais (IAs ainda simuladas nessa prova). Repetir a aprovação não aplicou a restauração de novo; duas propostas antigas foram recusadas pelo histórico. Fixture local criada para o teste voltou ao estado inicial. Nenhuma alteração nos jogos reais existentes ou nas configurações globais.
+
+Versões XML antiga/nova foram reabertas no Studio real em sessões separadas, preservando scripts, atributos, Part, contrato StringValue e terreno Grass/Sand. O arquivo antigo conferiu byte a byte, e guardar/restaurar cópia não substituiu o original. O cabeçalho/cópia binária tem teste sintético; a reabertura nativa desta etapa foi de XML. Prova Electron verificou seleção/importação, geração/download completo, diff, aprovação humana e quatro snapshots após restaurar.
+
+Relatórios privados em .local/recovery-real-proof.json, recovery-simulation-proof.json, recovery-native-roundtrip.json, recovery-ui-proof.json e diretórios recovery-proof-*. Scripts públicos de prova: scripts/prepare-recovery-lab.mjs, prove-recovery.mjs e prove-recovery-ui.cjs. [Escopo, reprodução e fontes](RECOVERY.md). Nada dos arquivos do lugar, cofre ou evidências privadas deve ir ao Git.
+
+Instalador NSIS 0.7.0 gerado (121.720.934 bytes), sem instalar no perfil real. Smoke do executável e migração de uma cópia do perfil de teste 0.6 passaram antes/depois de reiniciar: identidade, memória privada, decisão e dois relatórios antigos preservados; backup XML nativo de 67.989 bytes e cópia conferiram e não duplicaram em repetição. Inventários reais 6/2/2, escrita desabilitada. Os 35 arquivos de runtime/interface/manifesto do ASAR correspondem ao código final nos campos relevantes. Relatório privado .local/07-migration-proof.json. SHA-256 do instalador: `58CFDA103C534D9D34D690DD90407DFFCE8E0EA4E887E6A6478E1F041DD4B673`.
+
+**Quanto falta:** há prévia local utilizável para testes; a versão completa ainda tem quatro frentes grandes: colaboração real entre PCs, edição/recuperação avançadas, isolamento/proteção dos dados e instalação/login/rede guiados. [Critérios para ficar pronto](READINESS.md). Não há base para converter versão ou quantidade de testes em percentual/data confiável. Credenciais/arquivos ainda não têm criptografia, runtime Codex é externo e rede física/Team Create independente aguardam validação.
+
+## Fundação anterior: prévia 0.6
 
 ## Equipe dinâmica e novo painel
 

@@ -49,6 +49,7 @@ export class TeamController{
   async viewState(){
     let s;try{s=await this.teamState();}catch(e){s={...this.summary(),members:[],jobs:[],decisions:[],lastError:e.message,status:'offline'};}
     const account=this.worker?.runtime.accountInfo??this.account??null;
+    if(this.config.mode==='host'&&s.roblox?.selection)s.roblox.operations.push(...this.studioGateway.restorationOperations(s.roblox.selection.shareId));
     return{conversations:[{id:'private',name:'Minha desenvolvedora',kind:'private'},{id:'coordinator-private',name:'Minha coordenadora',kind:'private'},{id:'general',name:'Sala da equipe',kind:'shared'}],jobs:s.jobs,decisions:s.decisions,team:s,roblox:s.roblox??{selection:null,operations:[],leases:[]},runtime:{status:account?.type==='chatgpt'&&this.worker?.status==='online'?'connected':'disconnected',active:this.worker?.active??0,phase:this.worker?.active?'As IAs estão colaborando pela central…':null,account},capabilities:{studioWrite:this.config.mode==='host'&&!!s.roblox?.selection?.testWrites,remote:true,distributedWrites:false,phase:'Equipe · análise e propostas no Studio da central'}};
   }
   async messages(conversation){if(!this.client)throw new AppError('Central indisponível.',503);return this.client.messages(conversation);}

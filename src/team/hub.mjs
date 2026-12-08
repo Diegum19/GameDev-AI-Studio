@@ -96,7 +96,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       if(!allowed.has(req.headers.host))throw new AppError('Host não permitido.',403);
       if(req.headers.origin && ![origin,advertisedOrigin].includes(req.headers.origin))throw new AppError('Origem não permitida.',403);
       const url=new URL(req.url,origin);const token=(req.headers.authorization??'').replace(/^Bearer /,'');
-      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.6.0',scope:'central-reference'});
+      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.7.0',scope:'central-reference'});
       if(req.method==='POST'&&url.pathname==='/team/v1/join'){
         const key=req.socket.remoteAddress;const bucket=rate.get(key)??{start:clock(),n:0};if(clock()-bucket.start>60000){bucket.n=0;bucket.start=clock();}bucket.n++;rate.set(key,bucket);if(bucket.n>20)throw new AppError('Muitas tentativas. Aguarde um minuto.',429);
         const input=await body(req);const joined=database.join(input.invite,input.name);signal();return send(res,201,joined);

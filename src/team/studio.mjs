@@ -80,11 +80,12 @@ export class TeamStudio{
     const promise=this.performApply(id);this.pendingApplies.add(promise);void promise.then(()=>this.pendingApplies.delete(promise),()=>this.pendingApplies.delete(promise));return promise;
   }
   async performApply(id){
-    const op=this.detail(id);if(op.status==='committed')return op;
-    this.assertReview(op);this.applying++;
-    try{return await this.gateway.apply(id,()=>this.assertReview(op));}
+    const raw=this.gateway.detail(id),human=raw.owner==='human-central'&&raw.metadata.restore?.actor==='human',op=human?raw:this.detail(id);if(op.status==='committed')return op;
+    const validate=()=>human?this.ready(op.metadata.restore.shareId):this.assertReview(op);validate();this.applying++;
+    try{return await this.gateway.apply(id,validate);}
     finally{this.applying--;this.changed();}
   }
   async inspect(id){this.detail(id);return this.gateway.inspectUncertain(id);}
+  prepareRestore(input){const share=this.ready();return this.gateway.prepareRestore(input,{shareId:share.id,assert:()=>this.ready(share.id)});}
   async stop(){this.stopping=true;await Promise.allSettled([...this.pendingApplies]);}
 }

@@ -1,5 +1,12 @@
 # Alterações
 
+## 0.7.0
+
+- Cofre privado para arquivos completos .rbxl/.rbxlx, conferência de bytes, idempotência e restauração em nova cópia.
+- Histórico/restauração humana de ModuleScript na sessão identificada, diff, nova auditoria e revisão local contra propostas antigas após retorno à mesma fonte.
+- Rede simulada com três processos, atraso e resposta perdida; prova Studio real com arquivo XML, scripts, atributos, Part e terreno.
+- 96 testes convencionais e prova Electron. Team Create continua somente leitura; escopo do backup e frentes pendentes documentados.
+
 ## 0.6.0
 
 - Equipes com uma, duas ou três desenvolvedoras online, estados separados de ociosidade/trabalho/ajuda/offline e prioridade para colega livre.

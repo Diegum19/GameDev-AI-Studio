@@ -18,7 +18,7 @@ export async function startGuardMcp(roles){
       const error=(code,message)=>send(200,{jsonrpc:'2.0',id:msg?.id??null,error:{code,message}});
       if(msg?.jsonrpc!=='2.0'||typeof msg.method!=='string')return error(-32600,'Requisição MCP inválida.');
       if(msg.method==='notifications/initialized')return send(202);
-      if(msg.method==='initialize')return reply({protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'GameDev Guard',version:'0.6.0'}});
+      if(msg.method==='initialize')return reply({protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'GameDev Guard',version:'0.7.0'}});
       if(msg.method==='ping')return reply({});
       if(msg.method==='tools/list')return reply({tools:role.tools});
       const tool=role.tools.find(t=>t.name===msg.params?.name),args=msg.params?.arguments??{};

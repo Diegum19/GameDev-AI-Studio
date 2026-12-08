@@ -28,6 +28,17 @@ export class RobloxGateway{
   }
   async propose({id,source,expectedHash,task,requestId},actor='developer-local',coordination){
     if(actor!=='developer-local'&&!(actor===`team-developer:${coordination?.team?.memberId}`&&coordination?.assert))throw new AppError('Este agente não tem permissão para propor alterações.',403);
+    return this.prepareOperation({id,source,expectedHash,task,requestId},actor,coordination);
+  }
+  history(id){const s=this.requireSelection(),resource=this.resource(s,id);return this.store.db.prepare('SELECT id,hash,owner,task,created,length(source) AS size FROM versions WHERE project=? AND resource=? ORDER BY id DESC LIMIT 100').all('initial',resource);}
+  restorationOperations(shareId){if(!this.selection)return[];return this.store.db.prepare("SELECT id,status,resource,error,created,metadata FROM write_operations WHERE owner IN ('human-local','human-central') ORDER BY created DESC LIMIT 100").all().filter(o=>{const m=JSON.parse(o.metadata);return m.nonce===this.selection.nonce&&m.restore?.shareId===(shareId??null);}).map(({metadata,...o})=>({...o,path:JSON.parse(metadata).path,author:'Humano da central',human:true}));}
+  async prepareRestore({id,versionId,expectedHash,requestId,reason},scope){
+    const selection=this.requireSelection(),resource=this.resource(selection,id);scope?.assert();
+    if(!Number.isSafeInteger(versionId)||versionId<1)throw new AppError('Versão inválida.');required(reason,'Motivo',2000);this.store.assertNoWrite('initial',resource);
+    const version=this.store.db.prepare('SELECT * FROM versions WHERE id=? AND project=? AND resource=?').get(versionId,'initial',resource);if(!version)throw new AppError('Versão não pertence a este script e sessão do Studio.',404);if(sourceHash(version.source)!==version.hash)throw new AppError('Integridade da versão falhou.',409);
+    return this.prepareOperation({id,source:version.source,expectedHash,requestId,task:reason},scope?'human-central':'human-local',scope,{versionId,actor:'human',shareId:scope?.shareId??null});
+  }
+  async prepareOperation({id,source,expectedHash,task,requestId},actor,coordination,restore){
     coordination?.assert();
     required(task,'Motivo',2000);required(requestId,'Identificador',100);required(expectedHash,'Versão base',64);
     if(typeof source!=='string'||Buffer.byteLength(source)>131072)throw new AppError('Fonte inválida ou grande demais.');
@@ -40,9 +51,9 @@ export class RobloxGateway{
     if(!this.selection || !same(selection,this.selection))throw new AppError('Seleção mudou durante a leitura.',409);
     return this.store.transaction(()=>{
       const duplicate=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(requestId);
-      if(duplicate){const prior=JSON.parse(duplicate.metadata);if(duplicate.owner!==actor||duplicate.resource!==current.resource||duplicate.after_source!==source||duplicate.before_hash!==expectedHash||prior.task!==task||prior.nonce!==selection.nonce||prior.coordinationJob!==(coordination?.job??null))throw new AppError('Identificador já usado por outra proposta.',409);return this.detail(duplicate.id);}
-      this.store.db.prepare('INSERT INTO write_operations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(requestId,'initial',current.resource,actor,0,'prepared',current.source,source,current.hash,sourceHash(source),JSON.stringify({...selection,id,path:current.path,task,coordinationJob:coordination?.job??null,...(coordination?.team?{team:coordination.team}:{})}),null,this.store.clock());
-      this.store.event('initial','roblox.proposed',{operation:requestId,path:current.path});
+      if(duplicate){const prior=JSON.parse(duplicate.metadata);if(duplicate.owner!==actor||duplicate.resource!==current.resource||duplicate.after_source!==source||duplicate.before_hash!==expectedHash||prior.task!==task||prior.nonce!==selection.nonce||prior.coordinationJob!==(coordination?.job??null)||JSON.stringify(prior.restore??null)!==JSON.stringify(restore??null))throw new AppError('Identificador já usado por outra proposta.',409);return this.detail(duplicate.id);}
+      this.store.db.prepare('INSERT INTO write_operations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(requestId,'initial',current.resource,actor,0,'prepared',current.source,source,current.hash,sourceHash(source),JSON.stringify({...selection,id,path:current.path,task,baseVersion:this.store.latest('initial',current.resource)?.id??0,coordinationJob:coordination?.job??null,...(coordination?.team?{team:coordination.team}:{}),...(restore?{restore}:{})}),null,this.store.clock());
+      this.store.event('initial',restore?'roblox.restore-prepared':'roblox.proposed',{operation:requestId,path:current.path,...(restore?{versionId:restore.versionId}:{})});
       this.publish('state',{});return this.detail(requestId);
     });
   }
@@ -63,15 +74,16 @@ export class RobloxGateway{
     const current=await this.read(meta.id);
     validate();
     if(current.hash!==operation.before_hash)throw new AppError('Versão obsoleta: o script foi alterado depois da proposta.',409);
+    const assertVersion=()=>{if(meta.baseVersion!==(this.store.latest('initial',operation.resource)?.id??0))throw new AppError('Versão obsoleta: o histórico avançou depois da proposta. Releia e revise novamente.',409);};assertVersion();
     if(!this.selection || !same(meta,this.selection) || !this.selection.testWrites)throw new AppError('Permissão de teste ou seleção alterada.',409);
     const lease=this.store.reserve({project:'initial',resource:operation.resource,owner:operation.owner,task:id,ttl:60000});
-    this.store.transaction(()=>{
-      this.store.validateLease(lease);this.store.assertNoWrite('initial',operation.resource);
+    try{this.store.transaction(()=>{
+      this.store.validateLease(lease);this.store.assertNoWrite('initial',operation.resource);assertVersion();
       const changed=this.store.db.prepare("UPDATE write_operations SET status='applying',generation=? WHERE id=? AND status='prepared'").run(lease.generation,id);
       if(changed.changes!==1)throw new AppError('Outra execução já processou esta proposta.',409);
       // O snapshot anterior já está durável antes de enviar qualquer comando ao Studio.
       this.store.event('initial','roblox.dispatch',{operation:id,generation:lease.generation});
-    });
+    });}catch(e){try{this.store.release(lease);}catch{}throw e;}
     this.publish('state',{});
     try{
       const result=await this.bridge.compareAndSwap(meta.studio,{id:meta.id,dataModel:meta.dataModel,before:operation.before_source,after:operation.after_source,expires:lease.expires});

@@ -1,6 +1,7 @@
 import {createTeamUI} from './team.js';
 import {createCollaborationUI} from './collaboration.js';
 import {createDashboard} from './dashboard.js';
+import {createRecoveryUI} from './recovery.js';
 const $=selector=>document.querySelector(selector);
 let token=location.hash.slice(1)||sessionStorage.getItem('gamedev-session');
 if(token)sessionStorage.setItem('gamedev-session',token);
@@ -10,7 +11,7 @@ let selectedScript=null,reviewedOperation=null;
 if(localStorage.getItem('gamedev-theme')==='light')document.body.classList.add('light');
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,7000);}
 async function api(path,body){const response=await fetch(`/api/${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const value=await response.json();if(!response.ok)throw new Error(value.error);return value;}
-function showView(name){view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={overview:'Painel do projeto',chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento',team:'Equipe e conexão'}[name];if(name==='resources'&&['local','host'].includes(state?.team?.mode??'local'))collaborationUI.load();}
+function showView(name){view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={overview:'Painel do projeto',chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento',team:'Equipe e conexão',recovery:'Backups e versões'}[name];if(name==='resources'&&['local','host'].includes(state?.team?.mode??'local'))collaborationUI.load();if(name==='recovery')recoveryUI.load();}
 document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>showView(button.dataset.view));
 document.querySelectorAll('[data-conversation]').forEach(button=>button.onclick=()=>{conversation=button.dataset.conversation;showView('chat');renderConversation().catch(e=>notice(e.message));});
 $('#open-memory').onclick=()=>showView('memory');
@@ -44,6 +45,7 @@ async function refresh(){
   teamUI.render(state);
   collaborationUI.render(state);
   dashboard.render(state);
+  recoveryUI.render(state);
   $('#memory-preview').textContent=state.decisions[0]?.text??'As decisões que você registrar aparecerão aqui.';
   const decisions=$('#decisions');decisions.replaceChildren();for(const decision of state.decisions){const item=element('article','decision');item.append(element('p','',decision.text),element('small','',new Date(decision.created).toLocaleString('pt-BR')));decisions.append(item);}
   renderRobloxState();
@@ -63,6 +65,7 @@ async function events(){
 const teamUI=createTeamUI({api,refresh,notice,element});
 const collaborationUI=createCollaborationUI({api,element,notice,scriptId:()=>selectedScript?.id});
 const dashboard=createDashboard({element,go:(action,id)=>{if(action==='conversation'){conversation=id;showView('chat');renderConversation().catch(e=>notice(e.message));}else if(action==='operation'){showView('resources');openOperation(id).catch(e=>notice(e.message));}}});
+const recoveryUI=createRecoveryUI({api,element,notice,openOperation,selectedScript:()=>selectedScript,upload:async(file,id)=>{const response=await fetch('/api/backups/import?'+new URLSearchParams({id,name:file.name}),{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/octet-stream'},body:file});const data=await response.json();if(!response.ok)throw new Error(data.error);return data;},download:async(id,format)=>{const response=await fetch('/api/backups/download?id='+encodeURIComponent(id),{headers:{Authorization:`Bearer ${token}`}});if(!response.ok)throw new Error((await response.json()).error);const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download=`GameDev-restored-${id}-${Date.now()}.${format}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}});
 refresh().then(events).catch(e=>notice(e.message));
 
 const operationStatus={prepared:'Aguardando revisão',applying:'Aplicando e verificando',committed:'Aplicada e verificada',rejected:'Recusada pelo Studio',uncertain:'Resultado incerto · recurso bloqueado'};
@@ -72,23 +75,23 @@ function renderRobloxState(){
   $('#studio-status').textContent=selection?`${selection.name} · ${team?'Referência da equipe · ':''}${selection.testWrites?'Revisão de teste na central':'Somente leitura'}`:'Nenhum Studio selecionado';
   $('#list-studios').hidden=team&&!host;$('#test-writes').disabled=team&&!host;$('#test-writes').checked=!!selection?.testWrites;$('#test-writes').closest('label').hidden=team&&!host;
   $('#team-studio-info').hidden=!team;$('#team-studio-info').textContent=host?'Ao selecionar, você compartilha os scripts deste Studio com a equipe. As IAs só leem e propõem; você revisa e aplica neste computador. Escrita permitida apenas em lugar local de teste.':'Você acompanha o Studio de referência compartilhado pela central. A seleção e a aplicação são feitas pelo humano naquele computador.';
-  if(reviewedOperation){const valid=!team||reviewedOperation.metadata.team?.shareId===selection?.shareId;$('#approve-review').disabled=!valid||reviewedOperation.status!=='prepared'||!state.capabilities.studioWrite;$('#apply-operation').disabled=$('#approve-review').disabled||!$('#approve-review').checked;}
+  if(reviewedOperation){const valid=!team||(reviewedOperation.metadata.team?.shareId??reviewedOperation.metadata.restore?.shareId)===selection?.shareId;$('#approve-review').disabled=!valid||reviewedOperation.status!=='prepared'||!state.capabilities.studioWrite;$('#apply-operation').disabled=$('#approve-review').disabled||!$('#approve-review').checked;}
   $('#studio-workspace').hidden=!selection;
   const leases=$('#studio-leases');leases.replaceChildren();for(const lease of state.roblox?.leases??[]){const op=state.roblox.operations.find(o=>o.resource===lease.resource),row=element('p','description',`${op?.author??'Equipe'} · reserva temporária de ${op?.path??lease.resource} até ${new Date(lease.expires).toLocaleTimeString('pt-BR')}`);leases.append(row);}
   const container=$('#operations');container.replaceChildren();
   if(!state.roblox?.operations.length)container.append(element('p','description','Nenhuma proposta registrada. Leia um script ou peça uma proposta à sua desenvolvedora.'));
-  for(const op of state.roblox?.operations??[]){const button=element('button','operation-row');button.type='button';button.append(element('strong','',operationStatus[op.status]??op.status),element('small','',`${op.author?'IA de '+op.author+' · ':''}${op.path??''} · ${new Date(op.created).toLocaleString('pt-BR')}`));button.onclick=()=>openOperation(op.id).catch(e=>notice(e.message));container.append(button);}
+  for(const op of state.roblox?.operations??[]){const button=element('button','operation-row');button.type='button';button.append(element('strong','',operationStatus[op.status]??op.status),element('small','',`${op.human?'Humano da central · ':op.author?'IA de '+op.author+' · ':''}${op.path??''} · ${new Date(op.created).toLocaleString('pt-BR')}`));button.onclick=()=>openOperation(op.id).catch(e=>notice(e.message));container.append(button);}
 }
 async function loadCatalog(){
   const result=await api('roblox/catalog');const target=$('#catalog');target.replaceChildren();
   if(!result.items.length)target.append(element('p','description','Este lugar ainda não contém scripts. A prévia consulta scripts existentes.'));
-  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}&shareId=${encodeURIComponent(result.shareId??'')}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';const teamMode=state.team?.mode!=='local';$('#script-source').readOnly=teamMode;$('#script-reason').disabled=teamMode;$('#script-form button').hidden=teamMode;$('#script-form button').disabled=teamMode||selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
+  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}&shareId=${encodeURIComponent(result.shareId??'')}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';await recoveryUI.history(selectedScript);const teamMode=state.team?.mode!=='local';$('#script-source').readOnly=teamMode;$('#script-reason').disabled=teamMode;$('#script-form button').hidden=teamMode;$('#script-form button').disabled=teamMode||selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
   if(result.truncated)target.append(element('p','description','Catálogo limitado a 200 scripts nesta prévia.'));
 }
 $('#list-studios').onclick=async()=>{
   const button=$('#list-studios');button.disabled=true;
   try{const studios=await api('roblox/studios');const target=$('#studios');target.replaceChildren();if(!studios.length)target.append(element('p','description','Abra um lugar no Studio e habilite o MCP oficial.'));
-    for(const studio of studios){const row=element('button','script-row');row.type='button';row.append(element('strong','',studio.name),element('small','',`${studio.mode} · ${studio.persistedToCloud?'Publicado':'Local'} · selecionar`));row.onclick=async()=>{try{await api('roblox/select',{studio:studio.id,testWrites:$('#test-writes').checked});selectedScript=null;$('#script-form').hidden=true;await refresh();await loadCatalog();}catch(e){notice(e.message);}};target.append(row);}
+    for(const studio of studios){const row=element('button','script-row');row.type='button';row.append(element('strong','',studio.name),element('small','',`${studio.mode} · ${studio.persistedToCloud?'Publicado':'Local'} · selecionar`));row.onclick=async()=>{try{await api('roblox/select',{studio:studio.id,testWrites:$('#test-writes').checked});selectedScript=null;$('#script-form').hidden=true;$('#script-history').hidden=true;await refresh();await loadCatalog();}catch(e){notice(e.message);}};target.append(row);}
   }catch(e){notice(e.message);}finally{button.disabled=false;}
 };
 $('#test-writes').onchange=async()=>{if(!state.roblox?.selection)return;try{await api('roblox/select',{studio:state.roblox.selection.studio,testWrites:$('#test-writes').checked});await refresh();}catch(e){$('#test-writes').checked=false;notice(e.message);}};
@@ -98,7 +101,7 @@ async function openOperation(id){
   const op=await api(`roblox/operation?id=${encodeURIComponent(id)}`);reviewedOperation=op;$('#operation-review').hidden=false;
   $('#review-name').textContent=op.metadata.path;$('#review-reason').textContent=op.metadata.task;
   $('#review-status').textContent=`${operationStatus[op.status]??op.status}${op.error?' · '+op.error:''}`;
-  $('#review-author').textContent=op.metadata.team?`Proposta da IA de ${op.metadata.team.name}. Aplicação somente pelo humano da central.`:'Proposta local para revisão humana.';
+  $('#review-author').textContent=op.metadata.restore?`Restauração solicitada pelo humano · versão ${op.metadata.restore.versionId}. Uma nova alteração auditada será criada.`:op.metadata.team?`Proposta da IA de ${op.metadata.team.name}. Aplicação somente pelo humano da central.`:'Proposta local para revisão humana.';
   $('#review-counts').textContent=op.diff.available?`+${op.diff.added}  −${op.diff.removed}`:'Comparação completa abaixo';
   $('#review-before').textContent=op.before_source;$('#review-after').textContent=op.after_source;
   const diff=$('#review-diff');diff.replaceChildren();
@@ -106,13 +109,13 @@ async function openOperation(id){
   let shown=0;for(const part of op.diff.parts){for(const line of part.text.match(/[^\n]*\n|[^\n]+$/g)??[]){if(++shown>1500)break;diff.append(element('div',`diff-line ${part.type}`,`${part.type==='added'?'+':part.type==='removed'?'−':' '} ${line.replace(/\n$/,'')}`));}}
   if(shown>1500)diff.append(element('p','description','Prévia limitada a 1500 linhas. As versões completas estão abaixo.'));
   $('#approve-review').checked=false;$('#apply-operation').disabled=true;
-  $('#approve-review').disabled=op.status!=='prepared'||!state.capabilities.studioWrite||(state.team?.mode!=='local'&&op.metadata.team?.shareId!==state.roblox?.selection?.shareId);
+  $('#approve-review').disabled=op.status!=='prepared'||!state.capabilities.studioWrite||(state.team?.mode!=='local'&&(op.metadata.team?.shareId??op.metadata.restore?.shareId)!==state.roblox?.selection?.shareId);
   $('#inspect-operation').hidden=!['applying','uncertain'].includes(op.status)||(state.team?.mode!=='local'&&state.team.mode!=='host');
 }
 $('#approve-review').onchange=()=>{$('#apply-operation').disabled=!$('#approve-review').checked;};
 $('#apply-operation').onclick=async()=>{
   if(!reviewedOperation||!$('#approve-review').checked)return;const id=reviewedOperation.id;$('#apply-operation').disabled=true;
-  try{await api('roblox/apply',{id});notice('Alteração aplicada e relida no Studio. Snapshots guardados.');selectedScript=null;$('#script-form').hidden=true;}
+  try{await api('roblox/apply',{id});notice('Alteração aplicada e relida no Studio. Snapshots guardados.');selectedScript=null;$('#script-form').hidden=true;$('#script-history').hidden=true;}
   catch(e){notice(e.message);}finally{await refresh();await openOperation(id);}
 };
 $('#inspect-operation').onclick=async()=>{try{const r=await api('roblox/inspect-uncertain',{id:reviewedOperation.id});notice(`${r.observation==='after'?'Fonte proposta encontrada':r.observation==='before'?'Fonte anterior encontrada':'Fonte divergente'}. ${r.note}`);}catch(e){notice(e.message);}};

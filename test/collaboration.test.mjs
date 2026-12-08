@@ -1,0 +1,42 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {evaluateCollaboration,compareCollaboration,CollaborationLab} from '../src/roblox/collaboration.mjs';import {simulatedObservation,runTeamCreateSimulation} from '../src/roblox/teamcreate-simulation.mjs';import {collaborationCode} from '../src/roblox/templates.mjs';import {Store} from '../src/store.mjs';import {RobloxGateway} from '../src/roblox/gateway.mjs';import {FakeStudio} from './fixtures/studio.mjs';import {startServer} from '../src/server.mjs';import {fakeRuntime,fakeCoordinator} from './fixtures/team-runtime.mjs';
+const evaluate=raw=>evaluateCollaboration(raw,{studio:'teste',mode:'simulation'});
+test('Team Create: fonte do editor e Source são hashes separados, sem fonte privada no relatório',()=>{
+ const raw=simulatedObservation();raw.selected.editor.value='SEGREDO_PRIVADO_EDITOR';raw.selected.stored.value='SEGREDO_PRIVADO_SHARED';const r=evaluate(raw);assert.equal(r.sources.equal,false);assert.equal(r.checks.find(c=>c.id==='layers').status,'conflict');assert.doesNotMatch(JSON.stringify(r),/SEGREDO_PRIVADO/);assert.equal(r.platformValidated,false);assert.equal(r.distributedWrites,false);
+});
+test('Team Create: APIs indisponíveis preservam desconhecido; cloud não prova Team Create',()=>{
+ const raw=simulatedObservation();raw.drafts={available:false};raw.selected.draftPresent={available:false};raw.selected.draftStatus={available:false};raw.selected.editors={available:false};const r=evaluate(raw);assert.equal(r.sources.draftPresent,null);assert.equal(r.sources.draftStatus,null);assert.equal(r.sources.editors,null);assert.equal(r.checks.find(c=>c.id==='draft-api').status,'unknown');assert.equal(r.teamCreate,'unconfirmed');assert.equal(r.checks.find(c=>c.id==='cloud').status,'observed');
+});
+test('Team Create: catálogo parcial, GUID duplicado, identidade ausente e outro lugar não são reconciliados',()=>{
+ const a=simulatedObservation();for(const change of [r=>r.truncated=true,r=>r.items.push({...r.items[0],id:'clone'}),r=>r.items[0].resourceGuid=null,r=>r.items[0].parentGuid=null,r=>r.placeId++,r=>{r.placeId=0;r.universeId=0;}]){const b=simulatedObservation('b');change(b);assert.equal(compareCollaboration(evaluate(a),evaluate(b)).comparable,false);}
+});
+test('Team Create: renomeação, mudança de pai e substituição não usam nome ou GetDebugId como identidade',()=>{
+ const a=simulatedObservation(),b=simulatedObservation('b');b.items[0].id=a.items[0].id;b.items[0].path='Outro.Nome';assert.equal(compareCollaboration(evaluate(a),evaluate(b)).changes[0].status,'renamed');b.items[0].parentGuid='44444444-4444-4444-8444-444444444444';assert.equal(compareCollaboration(evaluate(a),evaluate(b)).changes[0].status,'parent-changed');b.items[0].resourceGuid='55555555-5555-4555-8555-555555555555';const c=compareCollaboration(evaluate(a),evaluate(b));assert.deepEqual(c.changes.map(x=>x.status),['missing','added']);assert.equal(c.distributedWrites,false);
+});
+
+test('Team Create: GUID com maiúsculas continua duplicado e bloqueia reconciliação',()=>{
+ const a=simulatedObservation();a.items[0].resourceGuid='abcdefab-abcd-4bcd-8bcd-abcdefabcdef';const b=structuredClone(a);b.items.push({...b.items[0],id:'clone',resourceGuid:b.items[0].resourceGuid.toUpperCase()});assert.equal(evaluate(b).duplicates.length,1);assert.equal(compareCollaboration(evaluate(a),evaluate(b)).comparable,false);
+});
+test('Team Create: inspeção nunca aceita prova simulada como autorização para escrever',async()=>{
+ const r=await runTeamCreateSimulation();assert.equal(r.kind,'simulation');assert.equal(r.passed,true);assert.equal(r.platformValidated,false);assert.equal(r.distributedWrites,false);assert.equal(r.scenarios.length,12);assert.equal(r.scenarios.find(s=>s.id==='delayed-replica').passed,true);assert.match(r.scenarios.find(s=>s.id==='delayed-replica').detail,/não afirmação/);
+});
+test('Team Create: template de diagnóstico não escreve, commita, descarta ou executa fonte',()=>{
+ const code=collaborationCode('dm','fixture');assert.match(code,/GetEditorSource/);assert.match(code,/s\.Source/);assert.match(code,/GetDrafts/);assert.doesNotMatch(code,/UpdateSourceAsync|SetAttribute|CommitEdits|DiscardEdits|:Destroy|loadstring|HttpService:(?:Post|Request)/);
+});
+test('Team Create: diagnóstico atrasado depois de selecionar outro Studio não persiste resultado',async()=>{
+ const store=new Store(':memory:');store.bootstrap();const bridge=new FakeStudio(),gate=new RobloxGateway(store,{bridge}),lab=new CollaborationLab(store,gate);try{await gate.select('studio-test');bridge.collaboration=async()=>{const r=simulatedObservation();r.dataModel=bridge.dataModel;await gate.select('studio-test');return r;};await assert.rejects(lab.inspect(),/mudou durante/);assert.equal(lab.list().length,0);}finally{store.close();}
+});
+
+test('Team Create: resposta de outro script é recusada sem persistência',async()=>{
+ const store=new Store(':memory:');store.bootstrap();const bridge=new FakeStudio(),gate=new RobloxGateway(store,{bridge}),lab=new CollaborationLab(store,gate);try{await gate.select('studio-test');bridge.collaboration=async()=>({...simulatedObservation(),dataModel:bridge.dataModel});await assert.rejects(lab.inspect('module1'),/Script mudou/);assert.equal(lab.list().length,0);}finally{store.close();}
+});
+test('Team Create: relatórios persistem em banco sem fonte e sem habilitar escrita',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'gamedev-collaboration-')),file=join(dir,'s.sqlite');let store=new Store(file);store.bootstrap();const bridge=new FakeStudio(),gate=new RobloxGateway(store,{bridge}),lab=new CollaborationLab(store,gate);try{await gate.select('studio-test');bridge.collaboration=async()=>({...simulatedObservation(),dataModel:bridge.dataModel});const r=await lab.inspect();assert.equal(r.kind,'observed');assert.equal(r.platformValidated,false);assert.equal(bridge.calls,0);store.close();store=new Store(file);const next=new CollaborationLab(store,new RobloxGateway(store,{bridge}));assert.equal(next.list()[0].id,r.id);assert.equal(next.list()[0].distributedWrites,false);}finally{store.close();rmSync(dir,{recursive:true,force:true});}
+});
+test('Team Create: API de diagnóstico exige humano e não aceita comandos/permissões',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'gamedev-collab-http-')),bridge=new FakeStudio();bridge.collaboration=async()=>({...simulatedObservation(),dataModel:bridge.dataModel});const app=await startServer({dataDir:dir,robloxBridge:bridge});t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
+ const request=(path,body,token=app.token)=>fetch(app.origin+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal((await request('/api/roblox/collaboration',{},app.orchestrator.client.gateway.token)).status,401);await app.roblox.select('studio-test');for(const body of [{code:'unsafe'},[],{id:'',allowWrite:true}])assert.equal((await request('/api/roblox/collaboration',body)).status,400);const r=await(await request('/api/roblox/collaboration',{})).json();assert.equal(r.platformValidated,false);for(const body of [{allowWrite:true},[]])assert.equal((await request('/api/roblox/simulate-teamcreate',body)).status,400);const sim=await(await request('/api/roblox/simulate-teamcreate',{})).json();assert.equal(sim.kind,'simulation');assert.equal(bridge.calls,0);
+});
+test('Team Create: integrante remoto não inicia laboratório da central pelo próprio desktop',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'gamedev-collab-roles-'));const central=await startServer({dataDir:join(dir,'host'),teamRuntimeFactory:fakeRuntime,teamCoordinator:fakeCoordinator}),friend=await startServer({dataDir:join(dir,'friend'),teamRuntimeFactory:fakeRuntime,teamCoordinator:fakeCoordinator});t.after(async()=>{await friend.close();await central.close();rmSync(dir,{recursive:true,force:true});});await central.team.host({name:'Diego',port:0});const {invite}=await central.team.invite();await friend.team.join({origin:central.team.hub.origin,invite,name:'Amigo'});for(const route of ['collaboration','simulate-teamcreate']){const r=await fetch(friend.origin+'/api/roblox/'+route,{method:'POST',headers:{Authorization:'Bearer '+friend.token,'Content-Type':'application/json'},body:'{}'});assert.equal(r.status,403);}
+});

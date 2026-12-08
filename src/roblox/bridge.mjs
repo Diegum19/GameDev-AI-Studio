@@ -1,5 +1,5 @@
 import {officialRobloxClient,mcpJson} from './stdio.mjs';
-import {catalogCode,readCode,casCode} from './templates.mjs';
+import {catalogCode,readCode,casCode,collaborationCode} from './templates.mjs';
 import {AppError} from '../errors.mjs';
 
 export class RobloxBridge{
@@ -9,6 +9,7 @@ export class RobloxBridge{
   async execute(studio,code){return this.call('execute_luau',{studio_id:studio,datamodel_type:'Edit',code});}
   async catalog(studio){return this.execute(studio,catalogCode());}
   async read(studio,id,dataModel){const r=await this.execute(studio,readCode(id,dataModel));if(r.status==='rejected')throw new AppError(r.reason,409);return r;}
+  async collaboration(studio,dataModel,id){return this.execute(studio,collaborationCode(dataModel,id));}
   async compareAndSwap(studio,input){return this.execute(studio,casCode(input));}
   close(){this.client?.close();}
 }

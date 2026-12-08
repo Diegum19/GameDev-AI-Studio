@@ -2,7 +2,7 @@
 
 Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas. Base: Codex App Server oficial, interface própria em português e coordenação persistente.
 
-## Prévia 0.4
+## Prévia 0.5
 
 - A desenvolvedora SEMPRE consulta a coordenadora automaticamente, recebe a resposta e continua sua tarefa. Você acompanha a discussão na sala coletiva e recebe a resposta final no seu chat. Não precisa clicar para consultar nem escrever resumos.
 - team_consult permite aprofundar a discussão, com limite de quatro consultas por tarefa. Sem consulta concluída a IA não consegue preparar propostas de código.
@@ -14,12 +14,13 @@ Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construír
 - Fonte obsoleta é recusada. Resultado incerto mantém bloqueio, sem repetição automática.
 - As quatro IAs leem o Studio de referência compartilhado pela central. Desenvolvedoras propõem; coordenadora e apoio só leem. Propostas identificam autora, tarefa e sessão, com diff e snapshots.
 - Só o humano da central seleciona o Studio e aplica propostas. Escrita limitada a ModuleScript local de teste, sem escrita distribuída/Team Create.
+- Laboratório Team Create: diagnóstico somente leitura e 12 cenários de conflitos simulados, com rótulos separados e relatórios persistentes. No laboratório cloud real, fontes e GUIDs sobreviveram à transição de sessão; Drafts/UniqueId ficaram desconhecidos por restrição do MCP. Escrita cloud continua bloqueada. [Evidências e critérios](docs/TEAM_CREATE_VALIDATION.md).
 
 O fluxo passou com três executores em processos separados, quatro papéis Codex reais e um Studio local real. Três desenvolvedoras propuseram sobre a mesma fonte; a aplicação representada pelo teste aceitou uma proposta e recusou as duas obsoletas. Isso não valida três máquinas físicas, contas dos amigos ou Team Create. Conexões remotas exigem HTTPS privado; Tailscale local está sem login. Criação/exclusão de scripts, objetos e backup integral continuam pendentes.
 
 ## Abrir
 
-Instalador: dist/GameDev AI Studio Setup 0.4.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex ainda não está incluído no instalador.
+Instalador: dist/GameDev AI Studio Setup 0.5.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex ainda não está incluído no instalador.
 
 Para colaboração, abra **Equipe e conexão**. Um PC cria a central; os outros entram com endereço HTTPS privado e convite individual. Mantenha o aplicativo aberto na central. O assistente não configura a rede automaticamente nesta versão. [Conexão e evidências](docs/TEAM_NETWORK.md).
 
@@ -51,6 +52,9 @@ Node >=24.13, pnpm e Codex. Dependências fixadas no lockfile.
 - pnpm test:team:ui
 - pnpm test:team:roblox
 - pnpm test:team:roblox:codex --studio=ID-DO-STUDIO-DE-TESTE
+- pnpm test:teamcreate
+- pnpm test:teamcreate:read --studio=ID [--script=ID]
+- node scripts/prove-team-roblox.mjs --real --readonly-cloud --studio=ID-DO-LABORATORIO
 - node scripts/prove-roblox-agent.mjs ID-DO-STUDIO-DE-TESTE
 - pnpm dist:win
 

@@ -1,0 +1,36 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {AppError} from '../errors.mjs';
+const hash=s=>createHash('sha256').update(s,'utf8').digest('hex');
+const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
+const check=(id,label,status,detail)=>({id,label,status,detail});
+
+export function evaluateCollaboration(raw,{studio,created=Date.now(),mode='observed'}={}){
+  if(!['observed','simulation'].includes(mode)||!raw||typeof raw.dataModel!=='string'||raw.dataModel.length>100||!Array.isArray(raw.items)||raw.items.length>200||raw.items.some(i=>!i||typeof i.id!=='string'||i.id.length>100||typeof i.name!=='string'||i.name.length>1000||typeof i.path!=='string'||i.path.length>4000||!['ModuleScript','Script','LocalScript'].includes(i.className)))throw new AppError('Diagnóstico do Studio inválido.',502);
+  const items=raw.items.map(i=>({id:i.id,name:i.name,path:i.path,className:i.className,labId:uuid(i.labId)?i.labId.toLowerCase():null,resourceGuid:uuid(i.resourceGuid)?i.resourceGuid.toLowerCase():null,parentGuid:uuid(i.parentGuid)?i.parentGuid.toLowerCase():null}));
+  const identities=items.filter(i=>i.labId&&i.resourceGuid).map(i=>`${i.labId}/${i.resourceGuid}`),duplicates=[...new Set(identities.filter((id,i)=>identities.indexOf(id)!==i))];
+  const selected=raw.selected;let sources=null;
+  if(selected){const editor=selected.editor?.available===true&&typeof selected.editor.value==='string',stored=selected.stored?.available===true&&typeof selected.stored.value==='string';
+    if(editor&&Buffer.byteLength(selected.editor.value)>131072||stored&&Buffer.byteLength(selected.stored.value)>131072)throw new AppError('Fonte do diagnóstico grande demais.',502);
+    sources={id:selected.id,editorHash:editor?hash(selected.editor.value):null,storedHash:stored?hash(selected.stored.value):null,equal:editor&&stored?selected.editor.value===selected.stored.value:null,draftPresent:selected.draftPresent?.available===true?selected.draftPresent.value===true:null,draftStatus:selected.draftStatus?.available===true?String(selected.draftStatus.value).slice(0,160):null,editors:selected.editors?.available===true&&Number.isSafeInteger(selected.editors.value)?selected.editors.value:null,engineIdentityAvailable:selected.engineIdentity?.available===true};
+  }
+  const cloud=Number.isSafeInteger(raw.placeId)&&raw.placeId>0&&Number.isSafeInteger(raw.universeId)&&raw.universeId>0;
+  const checks=[check('cloud','Lugar salvo na nuvem',cloud?'observed':'missing',cloud?'Identifica o lugar; não confirma sessão Team Create.':'Lugar local: não há sessão Team Create demonstrada.'),check('edit','Modo de edição',raw.edit===true?'observed':'missing','Nenhuma ação de edição foi executada pelo diagnóstico.'),check('complete','Catálogo completo',raw.truncated===false?'observed':'missing',raw.truncated===false?'Até 200 scripts inspecionados.':'Catálogo incompleto: identidade não pode ser reconciliada.'),check('draft-api','Inspeção de rascunhos',raw.drafts?.available===true?'observed':'unknown',raw.drafts?.available===true?`${raw.drafts.value} rascunho(s) reportado(s); não prova convergência remota.`:'API indisponível no contexto MCP. Ausência de acesso não significa ausência de rascunhos.'),check('layers','Fonte do editor versus propriedade Source',sources?.equal===true?'observed':sources?.equal===false?'conflict':'unknown',sources?.equal===true?'Fontes iguais nesta observação; sem prova de replicação.':sources?.equal===false?'As duas fontes diferem. Não tratar o rascunho como versão compartilhada.':'Selecione um script para comparar as fontes; pode haver restrição da API.'),check('identity','Identidades de laboratório sem duplicação',duplicates.length?'conflict':identities.length?'observed':'unknown',duplicates.length?`${duplicates.length} identidade(s) duplicada(s).`:'GUIDs de fixture são dados experimentais, não identidade de produção.'),check('independent','Colaboradores independentes','pending','Exige sessões reais de outros colaboradores; processos/snapshots não substituem essa prova.'),check('replication','Replicação e conflitos reais','pending','Ainda exige commit/rascunhos, atraso, desconexão e convergência entre sessões reais.')];
+  return{id:randomUUID(),kind:mode,created,studio,dataModel:raw.dataModel,placeId:raw.placeId,universeId:raw.universeId,placeVersion:raw.placeVersion,teamCreate:'unconfirmed',platformValidated:false,distributedWrites:false,policy:'Team Create permanece somente leitura.',checks,items,sources,duplicates};
+}
+
+// Compara identidades de fixtures. Nunca transforma coincidência em autorização de escrita.
+export function compareCollaboration(a,b){
+  const cloudMatch=Number.isSafeInteger(a.placeId)&&a.placeId>0&&a.placeId===b.placeId&&Number.isSafeInteger(a.universeId)&&a.universeId>0&&a.universeId===b.universeId;
+  const key=i=>i.labId&&i.resourceGuid?i.labId+'/'+i.resourceGuid:null;
+  const unique=report=>{const keys=report.items.map(key).filter(Boolean);return keys.length>0&&keys.length===report.items.length&&report.items.every(i=>uuid(i.parentGuid))&&report.checks.find(c=>c.id==='complete')?.status==='observed'&&new Set(keys).size===keys.length;};
+  const safe=cloudMatch&&unique(a)&&unique(b),changes=[];
+  if(safe){const before=new Map(a.items.filter(key).map(i=>[key(i),i])),after=new Map(b.items.filter(key).map(i=>[key(i),i]));for(const [id,old] of before){const current=after.get(id);changes.push({identity:id,status:!current?'missing':old.className!==current.className?'class-conflict':old.parentGuid!==current.parentGuid?'parent-changed':old.path!==current.path?'renamed':'same'});}for(const [id] of after)if(!before.has(id))changes.push({identity:id,status:'added'});}
+  return{kind:'comparison',comparable:safe,reason:!cloudMatch?'Lugar/experiência diferentes ou locais.':!safe?'Identidade duplicada ou catálogo incompleto.':'Comparação experimental de fixtures; sem equivalência GetDebugId.',changes,platformValidated:false,distributedWrites:false};
+}
+
+export class CollaborationLab{
+  constructor(store,gateway){this.store=store;this.gateway=gateway;store.db.exec('CREATE TABLE IF NOT EXISTS collaboration_reports(id TEXT PRIMARY KEY,kind TEXT NOT NULL,studio TEXT,report TEXT NOT NULL,created INTEGER NOT NULL)');}
+  save(report){this.store.db.prepare('INSERT INTO collaboration_reports VALUES (?,?,?,?,?)').run(report.id,report.kind,report.studio??null,JSON.stringify(report),report.created);return report;}
+  async inspect(id){const s=this.gateway.requireSelection();if(id!==undefined)this.gateway.resource(s,id);if(!this.gateway.bridge.collaboration)throw new AppError('Diagnóstico não suportado por este adaptador.',503);const raw=await this.gateway.bridge.collaboration(s.studio,s.dataModel,id);const now=this.gateway.requireSelection();if(now.nonce!==s.nonce||raw.dataModel!==s.dataModel)throw new AppError('Studio mudou durante o diagnóstico. Selecione novamente.',409);if(id!==undefined&&raw.selected?.id!==id)throw new AppError('Script mudou durante o diagnóstico.',409);return this.save(evaluateCollaboration(raw,{studio:s.studio,created:this.store.clock()}));}
+  list(){return this.store.db.prepare('SELECT report FROM collaboration_reports ORDER BY created DESC,rowid DESC LIMIT 10').all().map(r=>JSON.parse(r.report));}
+}

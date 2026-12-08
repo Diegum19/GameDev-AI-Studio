@@ -1,4 +1,4 @@
-# Controles e limites — 0.4
+# Controles e limites — 0.5
 
 - Painel, MCP e central escutam somente em loopback. Apenas a central de conversação pode ser encaminhada por HTTPS privado. Tailscale não foi autenticado/configurado automaticamente.
 - Convites de uso único expiram em dez minutos; três integrantes ativos no máximo. Credenciais humano/executor distintas, armazenadas como SHA-256 na central. Revogação invalida autenticação, tarefas e requisições em espera.
@@ -19,3 +19,6 @@
 - Banco e snapshots não são criptografados nesta prévia. Instalador de desenvolvimento não assinado. Credenciais, bancos privados e provas locais ficam fora do Git.
 
 Antes de produção: validar três PCs/contas por rede privada, assistente de login/rede, isolamento entre jogos/equipes, armazenamento seguro de credenciais, identidade Roblox persistente, Team Create/Drafts, objetos/pais, dependências, backup integral e recuperação de incidentes. A prova local não demonstra bloqueio universal de edições manuais ou clientes externos. HTTPS válido por si só não comprova rede privada: o administrador precisa configurar corretamente o encaminhamento e o acesso.
+# Laboratório Team Create da prévia 0.5
+
+Diagnóstico humano somente leitura com template fixo. Nenhuma nova ferramenta de agente, permissão cloud ou operação de Drafts é liberada. Hashes das fontes, metadados e pendências ficam no SQLite local; fontes do diagnóstico não são persistidas. Relatórios simulados/observados têm rótulos separados e não autorizam escrita. APIs Drafts inacessíveis permanecem desconhecidas. GUIDs experimentais não substituem identidade distribuída: clones, ausência, catálogos parciais e mudança de sessão invalidam equivalências. [Critérios completos](TEAM_CREATE_VALIDATION.md).

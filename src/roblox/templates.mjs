@@ -45,6 +45,58 @@ result.source=Editor:GetEditorSource(s)
 if #result.source>131072 then error("Script excede o limite desta prévia.") end
 return emit(result)
 `;}
+// Diagnóstico somente leitura; não cria/descarta/commita rascunhos ou identidades.
+export function collaborationCode(dataModel,id){return base+`
+if game:GetDebugId(0)~=${luaString(dataModel)} then error("DataModel alterado.") end
+local function probe(fn)
+ local ok,value=pcall(fn)
+ if not ok then return {available=false} end
+ return {available=true,value=value}
+end
+local draftsService
+local draftInstances
+local drafts=probe(function() draftsService=game:GetService("DraftsService");draftInstances=draftsService:GetDrafts();return #draftInstances end)
+local draftSet={}
+if drafts.available then for _,s in ipairs(draftInstances) do draftSet[s]=true end end
+local function labMetadata(s)
+ local m=metadata(s)
+ m.resourceGuid=s:GetAttribute("GameDevTC_ResourceId")
+ local p=s.Parent
+ m.parentSessionId=p and p:GetDebugId(0) or nil
+ m.parentGuid=p and p:GetAttribute("GameDevTC_ResourceId") or nil
+ local depth=0
+ while p and p~=game and depth<64 do
+  local lab=p:GetAttribute("GameDevTC_LabId")
+  if type(lab)=="string" then m.labId=string.sub(lab,1,100);break end
+  p=p.Parent;depth+=1
+ end
+ if type(m.resourceGuid)~="string" then m.resourceGuid=nil else m.resourceGuid=string.sub(m.resourceGuid,1,100) end
+ if type(m.parentGuid)~="string" then m.parentGuid=nil else m.parentGuid=string.sub(m.parentGuid,1,100) end
+ return m
+end
+local items={}
+local all=game:GetDescendants()
+if #all>100000 then error("Catálogo grande demais.") end
+local truncated=false
+for i,s in ipairs(all) do
+ if s:IsA("LuaSourceContainer") and allowed(s) then
+  if #items>=200 then truncated=true;break end
+  table.insert(items,labMetadata(s))
+ end
+ if i%1000==0 then task.wait() end
+end
+local selected
+${id?`local s=locate(${luaString(id)})
+if not s then error("Script não encontrado.") end
+selected=labMetadata(s)
+selected.editor=probe(function() local source=Editor:GetEditorSource(s);if #source>131072 then error("Fonte grande demais") end return source end)
+selected.stored=probe(function() local source=s.Source;if #source>131072 then error("Fonte grande demais") end return source end)
+selected.draftPresent=drafts.available and {available=true,value=draftSet[s]==true} or {available=false}
+selected.draftStatus=probe(function() return tostring(game:GetService("DraftsService"):GetDraftStatus(s)) end)
+selected.editors=probe(function() return #game:GetService("DraftsService"):GetEditors(s) end)
+selected.engineIdentity=probe(function() return tostring(s.UniqueId) end)` : ''}
+return emit({dataModel=game:GetDebugId(0),placeId=game.PlaceId,universeId=game.GameId,placeVersion=game.PlaceVersion,edit=game:GetService("RunService"):IsEdit(),drafts=drafts,items=items,truncated=truncated,selected=selected})
+`;}
 export function casCode({id,dataModel,before,after,expires}){
   if(!Number.isSafeInteger(expires))throw new Error('Prazo inválido.');
   return base+`

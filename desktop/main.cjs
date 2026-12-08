@@ -16,6 +16,7 @@ else app.whenReady().then(async()=>{
       const account=await service.team.connect(),state=await service.team.teamState(),view=await service.team.viewState();
       await service.team.hub.coordinator.client.account();await service.team.worker.runtime.helper.account();
       report={sqlite:service.store.state().projects.length===1,account,team:{mode:state.mode,status:state.status,memberId:state.memberId,members:state.members.length,studioWrite:view.capabilities.studioWrite,reference:state.roblox?.selection?.scope??null},inventory:service.team.worker.runtime.client.inventorySummary,coordinatorInventory:service.team.hub.coordinator.client.inventorySummary,helperInventory:service.team.worker.runtime.helper.inventorySummary};
+      if(process.env.GAMEDEV_COLLAB_SMOKE){const catalog=await service.roblox.catalog(),diagnostic=await service.collaboration.inspect(catalog.items[0]?.id);report.collaboration={kind:diagnostic.kind,platformValidated:diagnostic.platformValidated,distributedWrites:diagnostic.distributedWrites,reportCount:service.collaboration.list().length};}
     }else report={sqlite:service.store.state().projects.length===1,account:await service.orchestrator.connect()};
     require('node:fs').writeFileSync(process.env.GAMEDEV_SMOKE,JSON.stringify(report,null,2));
     app.quit();return;

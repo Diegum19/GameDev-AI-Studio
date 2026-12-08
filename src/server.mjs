@@ -9,6 +9,8 @@ import { AppError, required } from './errors.mjs';
 import {RobloxGateway} from './roblox/gateway.mjs';
 import {serveMcp} from './roblox/agent-tools.mjs';
 import {TeamController} from './team/controller.mjs';
+import {CollaborationLab} from './roblox/collaboration.mjs';
+import {runTeamCreateSimulation} from './roblox/teamcreate-simulation.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 
 export async function startServer({dataDir=resolve(root,'.local'),port=0,client,robloxBridge,teamRuntimeFactory,teamCoordinator}={}) {
@@ -21,6 +23,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   };
   const orchestrator=new Orchestrator(store,dataDir,publish,client);
   const roblox=new RobloxGateway(store,{bridge:robloxBridge,publish});
+  const collaboration=new CollaborationLab(store,roblox);
   const team=new TeamController({dataDir,publish,runtimeFactory:teamRuntimeFactory,coordinator:teamCoordinator,studioGateway:roblox});
   const agentTokens=new Map([[randomBytes(32).toString('hex'),'developer-local'],[randomBytes(32).toString('hex'),'coordinator-local']]);
   let origin;
@@ -59,6 +62,12 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
           throw new AppError('Ação de equipe indisponível.',404);
         }
         if(team.enabled&&url.pathname==='/api/roblox/propose')throw new AppError('No modo equipe, a desenvolvedora propõe após consultar a coordenadora e ler o script. Revise a proposta no histórico.',403);
+        if(url.pathname==='/api/roblox/collaboration'){
+          if(team.enabled)team.hostStudio();
+          if(req.method==='GET')return json(res,200,collaboration.list());
+          if(req.method==='POST'){const input=await body(req);if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>k!=='id')||input.id!==undefined&&typeof input.id!=='string')throw new AppError('Argumentos do diagnóstico inválidos.');return json(res,200,await collaboration.inspect(input.id));}
+        }
+        if(req.method==='POST'&&url.pathname==='/api/roblox/simulate-teamcreate'){if(team.enabled)team.hostStudio();const input=await body(req);if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length)throw new AppError('A simulação não recebe comandos nem permissões.');return json(res,200,collaboration.save(await runTeamCreateSimulation()));}
         if(req.method==='GET' && url.pathname==='/api/state')return json(res,200,{...store.state(),roblox:{selection:roblox.publicSelection(),operations:roblox.operations()},runtime:{status:orchestrator.status,active:orchestrator.active,phase:orchestrator.phase??null,account:orchestrator.account??null},capabilities:{studioWrite:!!roblox.selection?.testWrites,remote:false,phase:'Roblox · revisão de alterações em ambiente de teste'},...(team.enabled?await team.viewState():{team:team.summary()})});
         if(req.method==='GET' && url.pathname==='/api/roblox/studios'){if(team.enabled)team.hostStudio();return json(res,200,await roblox.list());}
         if(req.method==='GET' && url.pathname==='/api/roblox/catalog')return json(res,200,team.enabled?await team.studioQuery('catalog'):await roblox.catalog());
@@ -91,7 +100,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
         }
         throw new AppError('Recurso indisponível.',404);
       }
-      const allowed=new Map([['/','index.html'],['/app.js','app.js'],['/style.css','style.css'],['/roblox.css','roblox.css'],['/team.js','team.js'],['/team.css','team.css']]);
+      const allowed=new Map([['/','index.html'],['/app.js','app.js'],['/style.css','style.css'],['/roblox.css','roblox.css'],['/team.js','team.js'],['/team.css','team.css'],['/collaboration.js','collaboration.js']]);
       if(req.method!=='GET' || !allowed.has(url.pathname))throw new AppError('Página não encontrada.',404);
       const file=allowed.get(url.pathname);
       res.writeHead(200,{'Content-Type':file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
@@ -104,7 +113,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   orchestrator.configureGateway?.(origin,agentTokens);
   await team.restore();
   let closing;
-  return {server,store,orchestrator,roblox,team,url:`${origin}/#${token}`,origin,token,close(){return closing??= (async()=>{for(const s of streams)s.end();const closed=new Promise(r=>server.close(r));await team.close();await orchestrator.close();roblox.close();await closed;store.close();})();}};
+  return {server,store,orchestrator,roblox,team,collaboration,url:`${origin}/#${token}`,origin,token,close(){return closing??= (async()=>{for(const s of streams)s.end();const closed=new Promise(r=>server.close(r));await team.close();await orchestrator.close();roblox.close();await closed;store.close();})();}};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const service=await startServer({port:process.env.PORT?Number(process.env.PORT):0});

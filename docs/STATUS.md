@@ -1,4 +1,18 @@
-# Continuidade — prévia 0.4, 07/12/2026
+# Continuidade — prévia 0.5, 07/12/2026
+
+## Avanço atual: laboratório Team Create
+
+Laboratório descartável separado salvo no Roblox com Team Create ligado, duas fixtures e uma conta local. Foram observados novos IDs de sessão após salvar, com fontes completas e GUIDs preservados. Leitura real do catálogo, atributos e das duas camadas de fonte funcionou; GetDrafts/GetDraftStatus/GetEditors/UniqueId ficaram desconhecidos por restrição do contexto MCP. Não houve commit/edição de código cloud pelo gateway nem lançamento público. O jogo real não foi alterado por este trabalho.
+
+Interface humana recebeu diagnóstico somente leitura, comparação de hashes e relatórios persistentes, além de 12 cenários de conflito simulados com rótulo explícito. Relatórios não habilitam escrita; nenhuma ferramenta foi acrescentada às IAs. Troca de sessão, script errado, GUID duplicado (inclusive diferenças de maiúsculas), catálogo parcial ou identidade ausente bloqueiam equivalência.
+
+64 testes convencionais aprovados, regressão em três processos com IA/Studio simulados e prova Electron aprovadas. Quatro papéis Codex reais leram o laboratório cloud pelo gateway, consultaram a coordenadora, trocaram duas ajudas, retornaram aos chats privados e produziram três propostas sobre a mesma fonte. PCs/contas dos amigos continuam representados pelo mesmo computador/login. Aplicação humana foi recusada por escrita desabilitada. A tentativa de habilitar escrita teve também uma recusa por seleção temporariamente indisponível (409); uma sondagem nativa separada confirmou a recusa específica cloud (403). Essas situações e seus motivos ficam separados na evidência, sem afirmar validação de replicação.
+
+Instalador NSIS 0.5.0 gerado, sem instalar no perfil real. Smoke do executável passou antes e após reiniciar, em perfil isolado: login ChatGPT existente, mesma identidade/membro, inventários 6/2/2, referência cloud somente leitura e dois diagnósticos persistidos. Os 30 arquivos de runtime/interface/manifesto do ASAR correspondem ao código final nos campos relevantes. SHA-256: `822A356BE5AC9EEB35C7195DFD45B1514FDC8BF174558BF1A9AB25A8CFE5C4BB`.
+
+Escrita Team Create/publicados permanece bloqueada. Ainda é necessário validar colaboradores independentes, Drafts/replicação reais, concorrência, atraso/desconexão, identidade e reconciliação distribuída. Uma comparação na réplica local e uma reserva SQLite não bastam para garantir escrita remota compartilhada. [Procedimento, fontes e limites](TEAM_CREATE_VALIDATION.md). Evidências privadas: .local/teamcreate-proofs, teamcreate-fixtures.json, teamcreate-native-guard.json, teamcreate-four-ai-proof.json, team-ui-proof.json e packaged-teamcreate-05-*.json. Não enviar esses arquivos ao Git.
+
+## Fundação anterior: prévia 0.4
 
 ## Decisões de Diego
 

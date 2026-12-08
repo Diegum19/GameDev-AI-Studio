@@ -1,4 +1,4 @@
-# Roteiro atual — 0.4
+# Roteiro atual — 0.5
 
 ## Entregue
 
@@ -18,7 +18,7 @@
 
 ## Próximas fases
 
-1. Identidade persistente e experimento controlado com dois Studios/Team Create, replicação/Drafts, mudanças manuais e renomeações. Manter publicação somente leitura até comprovar os critérios.
+1. Completar experimentos com colaboradores independentes em Team Create, replicação/Drafts e mudanças concorrentes. O laboratório cloud de uma conta, diagnóstico persistente e 12 simulações já existem; não provam sincronização distribuída. Manter cloud somente leitura até comprovar os critérios de docs/TEAM_CREATE_VALIDATION.md.
 2. Recuperação definitiva de incidentes, restauração por versão e backups integrais; revisão de dependências e sistemas protegidos.
 3. Operações de objetos com alvos/escopo explícitos, pai/filho e snapshots estruturados. Não expor Luau arbitrário às IAs.
 4. Validar três computadores físicos/contas individuais por HTTPS privado; assistente de rede e isolamento de jogos/equipes. Comunicação, autenticação e ajuda automática já têm prova local em processos separados.

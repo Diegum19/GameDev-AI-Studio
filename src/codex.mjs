@@ -42,7 +42,7 @@ export class CodexClient extends EventEmitter {
     this.child.on('error',e=>this.#fail(new Error(`Não foi possível iniciar Codex: ${e.message}`)));
     this.child.on('exit',()=>{this.#fail(new Error('O processo Codex foi encerrado.'));this.starting=null;});
     createInterface({input:this.child.stdout}).on('line',line=>this.#message(line));
-    const init=await this.request('initialize',{clientInfo:{name:'gamedev_ai_studio',title:'GameDev AI Studio',version:'0.12.0'},capabilities:{experimentalApi:false}});
+    const init=await this.request('initialize',{clientInfo:{name:'gamedev_ai_studio',title:'GameDev AI Studio',version:'0.13.0'},capabilities:{experimentalApi:false}});
     this.notify('initialized',{});
     const inventory=await this.request('mcpServerStatus/list',{});
     this.inventorySummary=(inventory.data??[]).map(s=>({name:s.name,toolCount:Object.keys(s.tools??{}).length,status:s.runtimeStatus,plugin:!!s.pluginId}));
@@ -94,6 +94,7 @@ export class CodexClient extends EventEmitter {
   notify(method,params){this.child.stdin.write(JSON.stringify({method,params})+'\n');}
   async account(){await this.start();const r=await this.request('account/read',{refreshToken:false});return {type:r.account?.type??'disconnected',plan:r.account?.chatgptPlanType??null};}
   async models(){await this.start();const rows=[],seen=new Set();let cursor;do{const page=await this.request('model/list',{limit:100,includeHidden:false,...(cursor?{cursor}:{})});if(!Array.isArray(page.data)||rows.length+page.data.length>500)throw new Error('Catálogo de modelos inválido.');rows.push(...page.data);cursor=page.nextCursor;if(cursor){if(typeof cursor!=='string'||seen.has(cursor)||seen.size>=10)throw new Error('Paginação de modelos incompleta.');seen.add(cursor);}}while(cursor);return rows;}
+  async history(threadId){await this.start();const r=await this.request('thread/read',{threadId,includeTurns:true});if(!Array.isArray(r.thread?.turns))throw new Error('Não foi possível transferir o histórico desta conversa Codex.');return r.thread.turns.flatMap(t=>(t.items??[]).flatMap(i=>i.type==='agentMessage'?[{role:'assistant',text:i.text}]:i.type==='userMessage'?[{role:'user',text:(i.content??[]).filter(c=>c.type==='text').map(c=>c.text).join('\n')}]:[]));}
   async thread({existing,role,workspace,instructions:customInstructions,model}) {
     await this.start();await mkdir(workspace,{recursive:true});
     const instructions=this.gateway?'Use studio_catalog e studio_read para consultar o Studio selecionado. Como desenvolvedora, você sempre consulta a coordenadora antes de prosseguir; o aplicativo conduz a consulta inicial. Use team_consult para continuar a discussão e pedir ajuda quando necessário, compartilhando apenas contexto técnico relevante. Se studio_propose estiver disponível, leia a fonte antes e envie uma proposta usando o hash real, um requestId único e o motivo. Propostas aguardam revisão humana; nunca afirme que foram aplicadas. A coordenadora apenas consulta e orienta. Não há ferramenta para aplicar, executar Luau, inserir objetos ou acessar Open Cloud.':'Esta versão permite apenas conversa e planejamento. Não utilize ferramentas nem altere arquivos, computadores ou jogos.';

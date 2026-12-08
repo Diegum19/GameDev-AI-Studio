@@ -23,7 +23,7 @@ document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>show
 document.querySelectorAll('[data-conversation]').forEach(button=>button.onclick=()=>{conversation=button.dataset.conversation;showView('chat');renderConversation().catch(e=>notice(e.message));});
 $('#open-memory').onclick=()=>showView('memory');
 $('#theme').onclick=()=>{document.body.classList.toggle('light');localStorage.setItem('gamedev-theme',document.body.classList.contains('light')?'light':'dark');};
-$('#connect').onclick=async()=>{$('#connect').disabled=true;try{const r=await api('connect',{});await refresh();notice(r.status==='connected'?'Codex conectado. Você já pode conversar.':'Entre no Codex com sua conta ChatGPT neste computador.');}catch(e){notice(e.message);}finally{$('#connect').disabled=false;}};
+$('#connect').onclick=async()=>{$('#connect').disabled=true;try{const r=await api('connect',{});await refresh();notice(r.status==='connected'?'IA conectada. Você já pode conversar.':'Conecte sua conta em Configuração → Modelos e esforço.');}catch(e){notice(e.message);}finally{$('#connect').disabled=false;}};
 function element(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
 async function renderConversation(){
   const selected=conversation;const messages=await api(`messages?conversation=${selected}`);if(selected!==conversation)return;
@@ -48,7 +48,7 @@ async function renderConversation(){
 }
 async function refresh(){
   const version=++refreshVersion,next=await api('state');if(version!==refreshVersion)return;state=next;
-  const connected=state.runtime.status==='connected';$('#connection').textContent=connected?'Codex conectado':state.runtime.status==='connecting'?'Conectando…':'Codex desconectado';$('#connect').textContent=connected?'Verificar conexão':'Conectar Codex';$('#agent-status').textContent=state.runtime.active?'Trabalhando na conversa':connected?'Sessão disponível':'Pronta para conectar';
+  const connected=state.runtime.status==='connected';$('#connection').textContent=connected?'IA conectada':state.runtime.status==='connecting'?'Conectando…':'IA desconectada';$('#connect').textContent=connected?'Verificar conexão':'Conectar IA';$('#agent-status').textContent=state.runtime.active?'Trabalhando na conversa':connected?'Sessão disponível':'Pronta para conectar';
   teamUI.render(state);
   collaborationUI.render(state);
   dashboard.render(state);

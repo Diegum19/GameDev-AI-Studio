@@ -1,11 +1,11 @@
 # Estado para uso da equipe
 
-A prévia 0.12 inclui o núcleo de colaboração, coordenação automática obrigatória, chats privados, memória, reservas, edição local protegida e recuperação portátil. Diego assumiu distribuição/publicação, estabilidade em uso prolongado e teste com os amigos. A assinatura do instalador está adiada por falta de certificado.
+A prévia 0.13 inclui o núcleo de colaboração, coordenação automática obrigatória, chats privados, memória, reservas, edição local protegida e recuperação portátil. Diego assumiu distribuição/publicação, estabilidade em uso prolongado e teste com os amigos. A assinatura do instalador está adiada por falta de certificado.
 
 | Frente | Entregue / validado | Limite ou validação restante |
 | --- | --- | --- |
 | Equipe | Uma coordenadora, 1/2/3 desenvolvedoras, ajuda, FIFO, correlação, privacidade e persistência; processos locais e papéis Codex reais | PCs/contas/rede independentes com os amigos. |
-| Modelos e esforço | Seleção por jogo/PC, catálogo autenticado, configurações separadas por papel e confirmação nativa | Apenas modelos disponíveis no login Codex; provedores externos e delegação automática nativa não integram esse seletor. |
+| Modelos e provedores | Codex, Antigravity/Google, Gemini por API; escolhas por jogo/PC, papéis separados, consulta entre provedores e histórico isolado | Gemini pelo Antigravity validado com login real. API direta aguarda chave real; catálogos/esforços/cotas dependem da conta. Delegação nativa automática não é habilitada. |
 | Team Create | Diagnóstico real somente leitura e cenários simulados rotulados | Validar Drafts/commit/replicação e convergência com colaboradores independentes antes de liberar escrita publicada. |
 | Edição | Três classes de scripts; 39 classes de objetos, referências, interfaces, movimentação, restauração de propriedades, análise de impacto e grafo AST | Lista de classes/propriedades permanece explícita. Não há exclusão destrutiva nem prova semântica universal de código dinâmico. |
 | Operação incerta | Comprovantes nativos; barreira rastreada e revisão humana do estado observado sem reenvio | Legado sem rastreamento e VM diferente conservam bloqueio; leitura/timeout não provam término. |

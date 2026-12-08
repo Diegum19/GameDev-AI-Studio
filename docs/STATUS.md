@@ -1,3 +1,19 @@
+# Continuidade — prévia 0.13
+
+## Gemini, Antigravity e seleção por papel
+
+Autorizado por Diego adicionar Gemini e Antigravity; login Google já conectado, reutilizado pelo CLI oficial sem copiar tokens. Implementados provedor/modelo/esforço por papel, revisão conjunta e persistência por jogo. Gemini pelo Antigravity usa o catálogo da conta; API Gemini é conexão separada com chave protegida e fora do portátil. Catálogo nunca substitui modelo indisponível silenciosamente.
+
+Roteador mantém conversa estável e transfere somente texto da mesma conversa entre provedores. Antigravity tem perfil/processo nativo por chat, sem customizações pessoais, permissões estritas e autorizações ACP restritas ao gateway/argumentos/sessão/uso único. Coordenadora única central e aplicação humana preservadas. API Gemini envia somente funções guardadas, repete assinaturas de pensamento, store=false e não repete operações após falha.
+
+182 testes convencionais aprovados (dez novos de provedores); invariantes de reservas, privacidade, correlação e persistência passaram. Importação de histórico nativo Codex anterior validada com sessão real em 013-native-legacy.json. Validação registrada em 013-providers-native.json (contas e protocolos reais), 013-team-providers.json (quatro papéis reais; rede dos três PCs representada por executores locais), 013-providers-ui.json (16 verificações Electron/DPAPI; Google/API/catálogos simulados nesta prova), 013-native-google/proof.json e 013-native-deny/proof.json (gateway real e recusas de arquivo/comando/web). Sem chave Gemini real; esse caminho API ainda usa testes controlados. [Uso, dados e limites](MODELS.md).
+
+Instalador local 0.13.0 gerado: 288,124,224 bytes; SHA-256: ea9a6a1f8a79ecb2d788d485543699249fd0c8befda81c5d132e3782c0715f53. Arquivo preservado em .local/release-0.13.0, com SHA256SUMS.txt. CRC/81 arquivos conferidos. 77 arquivos de fontes/avisos do ASAR conferiram; binário Antigravity não é redistribuído. Executável abriu e reabriu cópia isolada do perfil de teste 0.12, preservando identidade, preferência de esforço, conversa/correlação, nome, dois relatórios e backup/cópia; DPAPI/login ChatGPT reais, ferramentas 8/6/3 e escrita desabilitada. Evidências: 013-package-proof.json, 013-migration-proof.json e 013-installer.json. Sem assinatura ou instalação sobre o perfil real.
+
+Distribuição/publicação, assinatura e testes prolongados/com os amigos continuam com Diego. O instalador novo é somente local. Publicados/Team Create permanecem somente leitura.
+
+---
+
 # Continuidade — prévia 0.12
 
 ## Seleção de modelo e esforço

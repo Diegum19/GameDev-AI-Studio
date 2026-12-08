@@ -20,7 +20,7 @@ import {runTeamCreateSimulation} from './roblox/teamcreate-simulation.mjs';
 import {PlaceBackups,MAX_PLACE_BYTES} from './backups.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 
-export async function startServer({dataDir=resolve(root,'.local'),port=0,client,modelClient,robloxBridge,teamRuntimeFactory,teamCoordinator,secureFiles,projectName,managed=false}={}) {
+export async function startServer({dataDir=resolve(root,'.local'),port=0,client,modelClient,providerClients,robloxBridge,teamRuntimeFactory,teamCoordinator,secureFiles,projectName,managed=false}={}) {
   await mkdir(dataDir,{recursive:true});
   const store=new Store(resolve(dataDir,'studio.sqlite'),{secureFiles});store.bootstrap();if(projectName)store.db.prepare('UPDATE projects SET name=? WHERE id=?').run(projectName,'initial');
   const token=randomBytes(32).toString('hex');
@@ -28,8 +28,8 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   const publish=(event,data)=>{
     for(const stream of streams)stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
-  const modelPreferences=new ModelPreferences(store,{client:modelClient});
-  const orchestrator=new Orchestrator(store,dataDir,publish,client);orchestrator.models=modelPreferences;
+  const modelPreferences=new ModelPreferences(store,{client:modelClient,dataDir,secureFiles,providerClients});
+  const orchestrator=new Orchestrator(store,dataDir,publish,client,modelPreferences);orchestrator.models=modelPreferences;
   const roblox=new RobloxGateway(store,{bridge:robloxBridge,publish});
   const objects=new ObjectEditor(store,roblox);
   const collaboration=new CollaborationLab(store,roblox);const editor=new AdvancedEditor(store,roblox,{secureFiles,dataDir});
@@ -65,7 +65,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
         const provided=Buffer.from((req.headers.authorization??'').replace(/^Bearer /,''));
         const expected=Buffer.from(token);
         if(provided.length!==expected.length || !timingSafeEqual(provided,expected))throw new AppError('Acesso não autorizado.',401);
-        if(url.pathname.startsWith('/api/models/')){const canEditCoordinator=!team.enabled||team.config?.mode==='host';if(req.method==='GET'&&url.pathname==='/api/models/state')return json(res,200,{developer:modelPreferences.get('developer'),coordinator:canEditCoordinator?modelPreferences.get('coordinator'):null,canEditCoordinator,note:'Seleções por jogo e computador. A ajuda aos colegas usa a seleção da sua desenvolvedora. Mudanças valem para novas tarefas; o histórico é preservado.'});if(req.method==='GET'&&url.pathname==='/api/models/catalog')return json(res,200,await recovery(()=>modelPreferences.catalog({refresh:true})));if(req.method==='POST'&&url.pathname==='/api/models/preferences'){const input=strict(await body(req),['role','model','effort','revision']),assert=()=>{if(input.role==='coordinator'&&team.enabled&&team.config?.mode!=='host')throw new AppError('Somente o humano da central configura a coordenadora compartilhada.',403);};const result=await recovery(()=>modelPreferences.save(input,{assert}));publish('state',{});return json(res,200,result);}throw new AppError('Ação de modelo indisponível.',404);}
+        if(url.pathname.startsWith('/api/models/')){const canEditCoordinator=!team.enabled||team.config?.mode==='host';if(req.method==='POST'&&url.pathname==='/api/models/antigravity-login'){strict(await body(req),[]);return json(res,200,await recovery(()=>modelPreferences.clients.antigravity.login()));}if(req.method==='GET'&&url.pathname==='/api/models/connections')return json(res,200,await modelPreferences.credentials.state());if(req.method==='POST'&&url.pathname==='/api/models/gemini-key'){const input=strict(await body(req),['key']);return json(res,200,await recovery(()=>modelPreferences.saveGeminiKey(input.key)));}if(req.method==='POST'&&url.pathname==='/api/models/gemini-disconnect'){strict(await body(req),[]);return json(res,200,await recovery(()=>modelPreferences.clearGeminiKey()));}if(req.method==='GET'&&url.pathname==='/api/models/state')return json(res,200,{developer:modelPreferences.get('developer'),coordinator:canEditCoordinator?modelPreferences.get('coordinator'):null,canEditCoordinator,note:'Seleções por jogo e computador. A ajuda aos colegas usa a seleção da sua desenvolvedora. Mudanças valem para novas tarefas; o histórico é preservado.'});if(req.method==='GET'&&url.pathname==='/api/models/catalog')return json(res,200,await recovery(()=>modelPreferences.catalog({refresh:true,provider:url.searchParams.get('provider')??'codex'})));if(req.method==='POST'&&url.pathname==='/api/models/preferences'){const input=strict(await body(req),['role','provider','model','effort','revision']),assert=()=>{if(input.role==='coordinator'&&team.enabled&&team.config?.mode!=='host')throw new AppError('Somente o humano da central configura a coordenadora compartilhada.',403);};const result=await recovery(()=>modelPreferences.save(input,{assert}));publish('state',{});return json(res,200,result);}throw new AppError('Ação de modelo indisponível.',404);}
         if(url.pathname.startsWith('/api/team/')){
           if(req.method==='POST'&&['/api/team/host','/api/team/join'].includes(url.pathname)&&orchestrator.active)throw new AppError('Aguarde a tarefa local terminar antes de conectar a equipe.',409);
           if(req.method==='GET'&&url.pathname==='/api/team/state')return json(res,200,team.enabled?await team.teamState():team.summary());

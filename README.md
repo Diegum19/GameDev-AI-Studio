@@ -1,10 +1,10 @@
 # GameDev AI Studio
 
-Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex oficial com login individual ChatGPT e proteção das alterações no Roblox Studio.
+Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex/ChatGPT, Antigravity/Google, Gemini por API e proteção das alterações no Roblox Studio.
 
-## Prévia 0.12
+## Prévia 0.13
 
-- Escolha de modelo e esforço por IA, pelo catálogo da conta Codex: desenvolvedora local e coordenadora única configurada na central. Histórico preservado e mudanças para próximas tarefas. [Como usar](docs/MODELS.md).
+- Escolha de provedor, modelo e esforço por papel: Codex, Antigravity com login oficial Google ou Gemini por API. Desenvolvedora local e coordenadora única configurada na central; consulta automática também entre provedores. [Conexões e limites](docs/MODELS.md).
 - Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
 - Consulta automática à coordenadora antes de cada tarefa, ajuda e retomada. Sala da equipe, chats privados separados, memória compartilhada com revisões e reservas temporárias com fila.
 - Leitura, criação e edição revisada de Script, LocalScript e ModuleScript; modelos, peças e outras classes permitidas por planos tipados. Scripts novos de servidor/cliente começam desativados. Nenhuma IA aplica alterações.
@@ -18,7 +18,7 @@ O lugar publicado/Team Create continua somente leitura. Validação com contas e
 
 Baixe o instalador Windows x64 e confira SHA256SUMS.txt na [Release privada](https://github.com/Diegum19/GameDev-AI-Studio/releases). Cada amigo precisa ter acesso ao repositório privado. A versão 0.9 já está publicada; os instaladores novos têm suas próprias versões e notas. Atualização manual preserva o perfil.
 
-1. Abra **Configuração guiada** para conferir o login ChatGPT, Studio e rede privada.
+1. Abra **Configuração guiada** para conectar sua IA e conferir Studio/rede. Em **Modelos e esforço**, escolha os provedores; Gemini pelo Antigravity reutiliza o login Google. A API Gemini é opcional e exige sua chave protegida.
 2. Em **Seus jogos**, crie ou abra o espaço do jogo. Cada espaço tem conversas, equipe, cofres e chave próprios.
 3. Abra **Roblox e alterações → Conexão e reservas**, selecione o Studio de referência e use um lugar local descartável para escrita.
 4. Envie uma tarefa em **Minha desenvolvedora**. Ela consulta a coordenadora automaticamente; acompanhe a discussão em **Sala da equipe**.
@@ -39,6 +39,9 @@ Node >=24.13, pnpm e Codex. Dependências fixadas no lockfile.
 - pnpm install
 - pnpm desktop
 - pnpm test
+- pnpm test:providers
+- pnpm test:providers:team
+- pnpm test:providers:ui
 - pnpm test:codex
 - node scripts/prove-app.mjs
 - pnpm test:roblox ID-DO-STUDIO-DE-TESTE

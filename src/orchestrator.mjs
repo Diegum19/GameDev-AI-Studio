@@ -6,8 +6,8 @@ import {randomUUID} from 'node:crypto';
 import {AppError,required} from './errors.mjs';
 
 export class Orchestrator {
-  constructor(store, dataDir, publish, client) {
-    this.store=store;this.dataDir=dataDir;this.publish=publish;this.client=client??new CodexClient();this.coordinator=client??new CodexClient();
+  constructor(store, dataDir, publish, client, models) {
+    this.store=store;this.dataDir=dataDir;this.publish=publish;this.client=client??models?.createClient({dataDir:resolve(dataDir,'ai-local/developer')})??new CodexClient();this.coordinator=client??models?.createClient({dataDir:resolve(dataDir,'ai-local/coordinator')})??new CodexClient();
     this.modelJobs=new Map();this.queues=new Map();this.active=0;this.status='disconnected';
     for(const connection of new Set([this.client,this.coordinator]))connection.on('notification',message=>{
       if(message.method==='item/agentMessage/delta') {
@@ -22,7 +22,7 @@ export class Orchestrator {
   }
   async connect(){
     this.status='connecting';this.publish('state',{});
-    try{this.account=await this.client.account();this.status=this.account.type==='chatgpt'?'connected':'login-required';return {status:this.status,account:this.account};}
+    try{this.account=await this.client.account(this.models?.get('developer'));this.status=['chatgpt','gemini','antigravity'].includes(this.account.type)?'connected':'login-required';return {status:this.status,account:this.account};}
     catch(e){this.status='disconnected';throw e;}
     finally{this.publish('state',{});}
   }
@@ -72,9 +72,10 @@ export class Orchestrator {
   async executeJob({conversation,text,requestId}) {
     this.active++;this.publish('state',{});
     try{
-      if(this.status!=='connected')await this.connect();
-      if(this.status!=='connected')throw new Error('Conecte uma conta ChatGPT no Codex antes de conversar.');
-      if(this.models){const saved=this.models.snapshot(),resolved=await Promise.all(['developer','coordinator'].map(async role=>[role,await this.models.resolve(role,saved[role])]));this.modelJobs.set(requestId,Object.fromEntries(resolved));}
+      if(this.models){const saved=this.models.snapshot(),roles=conversation==='private'?['developer','coordinator']:['coordinator'],resolved=await Promise.all(roles.map(async role=>[role,await this.models.resolve(role,saved[role])]));this.modelJobs.set(requestId,Object.fromEntries(resolved));}
+      const selected=this.modelJobs.get(requestId)?.[conversation==='private'?'developer':'coordinator'],account=await(conversation==='private'?this.client:this.coordinator).account(selected);
+      if(!['chatgpt','gemini','antigravity'].includes(account.type))throw new Error('Conecte a conta do provedor escolhido em Modelos e esforço antes de conversar.');
+      this.account=account;this.status='connected';
       let context='';
       if(conversation==='private') {
         this.activeDeveloperJob={id:requestId,exchanges:0};

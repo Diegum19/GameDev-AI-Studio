@@ -11,6 +11,7 @@ import {fakeCoordinator,fakeRuntime} from './fixtures/team-runtime.mjs';
 import {TeamController} from '../src/team/controller.mjs';
 import {startServer} from '../src/server.mjs';
 import {TeamCoordinatorRuntime,TeamDeveloperRuntime} from '../src/team/runtime.mjs';
+import {FakeStudio} from './fixtures/studio.mjs';
 async function fixture(t){const dir=mkdtempSync(join(tmpdir(),'gamedev-team-'));const hub=await startTeamHub({dataDir:dir,coordinator:fakeCoordinator,pollMs:30});const clients=[];for(const name of ['Diego','Amigo 1','Amigo 2']){const credentials=hub.database.transaction(()=>hub.database.addMember(name));clients.push({name,credentials,client:new TeamClient({origin:hub.origin,...credentials})});}const workers=[];t.after(async()=>{await Promise.all(workers.map(w=>w.close()));await hub.close();rmSync(dir,{recursive:true,force:true});});return{dir,hub,clients,workers};}
 async function until(check){const deadline=Date.now()+8000;while(Date.now()<deadline){const r=await check();if(r)return r;await new Promise(r=>setTimeout(r,20));}throw new Error('Condição de teste não atingida.');}
 test('endereços: TLS obrigatório fora de loopback e credenciais proibidas na URL',()=>{assert.equal(teamOrigin('http://127.0.0.1:1234'),'http://127.0.0.1:1234');assert.throws(()=>teamOrigin('http://100.64.0.1:1234'),/HTTPS/);assert.throws(()=>teamOrigin('https://user:pass@host.ts.net'),/sem senha/);assert.throws(()=>teamOrigin('https://host.ts.net/api'),/sem senha/);});
@@ -69,9 +70,10 @@ test('controller restaura central, identidade, memória e conversas sem duplicar
   finally{await controller.close();rmSync(dir,{recursive:true,force:true});}
 });
 test('API desktop da equipe bloqueia escrita, isola credenciais e serve a tela de conexão',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'gamedev-team-api-'));const app=await startServer({dataDir:dir,teamRuntimeFactory:fakeRuntime,teamCoordinator:fakeCoordinator});t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
+  const dir=mkdtempSync(join(tmpdir(),'gamedev-team-api-'));const app=await startServer({dataDir:dir,robloxBridge:new FakeStudio(),teamRuntimeFactory:fakeRuntime,teamCoordinator:fakeCoordinator});t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
   const request=async(path,body)=>fetch(app.origin+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+app.token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   assert.equal((await request('/api/team/host',{name:'Diego',port:0})).status,201);const state=await (await request('/api/state')).json();assert.equal(state.team.members.length,1);assert.equal(state.capabilities.studioWrite,false);assert.doesNotMatch(JSON.stringify(state),/humanToken|workerToken|adminToken|human_hash/);
-  for(const route of ['/api/roblox/apply','/api/roblox/propose'])assert.equal((await request(route,{id:'x'})).status,403);assert.equal((await request('/mcp',{})).status,403);assert.equal((await request('/api/roblox/select',{studio:'x',testWrites:true})).status,403);
+  assert.equal((await request('/api/roblox/propose',{id:'x'})).status,403);assert.equal((await request('/api/roblox/apply',{id:'x'})).status,404);assert.equal((await request('/mcp',{})).status,403);
+  assert.equal((await request('/api/roblox/select',{studio:'studio-test',testWrites:false})).status,200);
   assert.equal((await fetch(app.origin+'/team.js')).status,200);const invite=await (await request('/api/team/invite',{})).json();assert.ok(invite.invite);assert.equal((await fetch(app.origin+'/api/team/invite',{method:'POST',body:'{}'})).status,401);
 });

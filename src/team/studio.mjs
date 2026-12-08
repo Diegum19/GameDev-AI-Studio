@@ -1,0 +1,90 @@
+import {randomUUID} from 'node:crypto';
+import {AppError,required} from '../errors.mjs';
+import {ROBLOX_TOOLS} from '../roblox/agent-tools.mjs';
+import {digest} from './database.mjs';
+import {validToolArgs} from '../guard-mcp.mjs';
+
+export function teamStudioTools(role='developer'){
+  return ROBLOX_TOOLS.filter(t=>t.name.startsWith('studio_')&&(role==='developer'||t.name!=='studio_propose')).map(t=>{
+    const properties={...t.inputSchema.properties};if(t.name!=='studio_catalog')properties.shareId={type:'string',description:'Sessão compartilhada retornada por studio_catalog',maxLength:100};
+    return {...t,description:t.description+' Usa somente o Studio de referência compartilhado pela central.',inputSchema:{type:'object',properties,required:Object.keys(properties),additionalProperties:false},annotations:{readOnlyHint:t.name!=='studio_propose',destructiveHint:false,openWorldHint:false,idempotentHint:true}};
+  });
+}
+
+export class TeamStudio{
+  constructor(database,gateway,notify=()=>{}){
+    this.database=database;this.gateway=gateway;this.notify=notify;this.share=null;this.selecting=false;this.applying=0;this.pendingApplies=new Set();this.stopping=false;
+    database.db.exec('CREATE TABLE IF NOT EXISTS studio_reads(member TEXT NOT NULL,task TEXT NOT NULL,boot TEXT NOT NULL,generation INTEGER NOT NULL,share TEXT NOT NULL,script TEXT NOT NULL,hash TEXT NOT NULL,PRIMARY KEY(member,task,share,script))');
+    database.db.exec('CREATE TABLE IF NOT EXISTS studio_events(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,task TEXT,share TEXT NOT NULL,tool TEXT NOT NULL,script TEXT,hash TEXT,operation TEXT,created INTEGER NOT NULL)');
+  }
+  async select(studio,options){
+    if(this.stopping)throw new AppError('Central encerrando.',503);
+    if(!this.gateway)throw new AppError('Gateway Roblox ausente na central.',503);
+    if(this.selecting||this.applying)throw new AppError('Aguarde a seleção/aplicação em andamento.',409);
+    this.selecting=true;this.share=null;this.changed();
+    try{const result=await this.gateway.select(studio,options);this.share={id:randomUUID(),selection:this.gateway.requireSelection()};this.changed();return {...result,shareId:this.share.id};}
+    finally{this.selecting=false;}
+  }
+  changed(){this.database.event('all','studio');this.notify();}
+  ready(shareId){
+    if(!this.share||!this.gateway)throw new AppError('O humano da central precisa selecionar um Studio de referência.',409);
+    if(shareId&&shareId!==this.share.id)throw new AppError('O Studio compartilhado mudou. Consulte o catálogo e leia novamente.',409);
+    const selected=this.gateway.requireSelection(),s=this.share.selection;
+    if(selected.studio!==s.studio||selected.dataModel!==s.dataModel||selected.nonce!==s.nonce||selected.testWrites!==s.testWrites)throw new AppError('Seleção do Studio mudou. Compartilhe novamente.',409);
+    return this.share;
+  }
+  coordinated(member,boot,taskId,{proposal=false}={}){
+    const task=this.database.ownedTask(member,required(taskId,'Tarefa'),boot);
+    if(task.status!=='running'||!['main','help'].includes(task.kind)||proposal&&task.kind!=='main')throw new AppError('Tarefa inativa ou sem permissão para propor.',409);
+    if(!this.database.db.prepare("SELECT 1 FROM exchanges WHERE task=? AND status='completed'").get(task.id))throw new AppError('A consulta automática à coordenadora precisa concluir primeiro.',409);
+    return task;
+  }
+  async catalog(){const share=this.ready();const result=await this.gateway.catalog();this.ready(share.id);return {...result,shareId:share.id,name:share.selection.name,scope:'central-reference'};}
+  async read({id,shareId},context){
+    required(shareId,'Sessão compartilhada',100);const share=this.ready(shareId);if(context)this.coordinated(context.member,context.boot,context.taskId);
+    const result=await this.gateway.read(id);this.ready(share.id);
+    if(context){const task=this.coordinated(context.member,context.boot,context.taskId);this.database.db.prepare('INSERT OR REPLACE INTO studio_reads VALUES (?,?,?,?,?,?,?)').run(context.member.id,task.id,context.boot,task.generation,share.id,id,result.hash);}
+    return {...result,shareId:share.id};
+  }
+  async call(name,args,context){
+    if(!['studio_catalog','studio_read','studio_propose'].includes(name))throw new AppError('Ferramenta Roblox não permitida.',403);
+    if(!validToolArgs(teamStudioTools(context?'developer':'coordinator').find(t=>t.name===name),args))throw new AppError('Ferramenta ou argumentos não permitidos.',403);
+    if(context)this.coordinated(context.member,context.boot,context.taskId,{proposal:name==='studio_propose'});
+    if(name==='studio_catalog'){const result=await this.catalog();if(context)this.coordinated(context.member,context.boot,context.taskId);this.audit(name,result,context);return result;}
+    if(name==='studio_read'){const result=await this.read(args,context);this.audit(name,result,context);return result;}
+    if(!context)throw new AppError('Coordenadora e humanos não propõem por esta rota.',403);
+    const share=this.ready(required(args.shareId,'Sessão compartilhada',100)),{member,boot,taskId}=context;
+    const task=this.coordinated(member,boot,taskId,{proposal:true});
+    const receipt=this.database.db.prepare('SELECT * FROM studio_reads WHERE member=? AND task=? AND share=? AND script=?').get(member.id,task.id,share.id,args.id);
+    if(!receipt||receipt.boot!==boot||receipt.generation!==task.generation||receipt.hash!==args.expectedHash)throw new AppError('Leia esta versão do script nesta tarefa antes de propor.',409);
+    const binding={memberId:member.id,name:member.name,boot,generation:task.generation,taskId,shareId:share.id};
+    const assert=()=>{this.ready(share.id);this.coordinated(member,boot,taskId,{proposal:true});};
+    const operation=await this.gateway.propose({...args,requestId:`team-${digest(member.id+':'+args.requestId)}`},`team-developer:${member.id}`,{job:taskId,team:binding,assert});
+    this.audit(name,{shareId:share.id,id:args.id,hash:args.expectedHash,operation:operation.id},context);this.changed();return operation;
+  }
+  audit(tool,result,context){this.database.db.prepare('INSERT INTO studio_events(actor,task,share,tool,script,hash,operation,created) VALUES (?,?,?,?,?,?,?,?)').run(context?.member.id??'coordinator',context?.taskId??null,result.shareId,tool,result.id??null,result.hash??null,result.operation??null,this.database.clock());}
+  detail(id){const op=this.gateway?.detail(id);if(!op?.metadata.team)throw new AppError('Proposta de equipe não encontrada.',404);return op;}
+  state(){
+    const operations=this.gateway?this.gateway.store.db.prepare('SELECT id,status,resource,owner,error,created,metadata FROM write_operations ORDER BY created DESC LIMIT 100').all().filter(op=>JSON.parse(op.metadata).team).map(({metadata,...op})=>{const meta=JSON.parse(metadata);return {...op,author:meta.team.name,path:meta.path};}):[];
+    let selection=null;if(this.share){try{this.ready();selection={...this.gateway.publicSelection(),shareId:this.share.id,scope:'central-reference'};}catch{}}
+    const resources=new Set(operations.map(o=>o.resource));const leases=this.gateway?this.gateway.store.state().leases.filter(l=>resources.has(l.resource)):[];
+    return{selection,operations,leases,scope:'central-reference',distributedWrites:false};
+  }
+  assertReview(op){
+    const b=op.metadata.team;this.ready(b.shareId);
+    const member=this.database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(b.memberId),task=this.database.db.prepare('SELECT * FROM tasks WHERE id=?').get(b.taskId);
+    if(!member||member.boot!==b.boot||member.generation!==b.generation||member.seen<=0||this.database.clock()-member.seen>=45000||!task||task.owner!==member.id||task.boot!==b.boot||task.generation!==b.generation||!['running','completed'].includes(task.status))throw new AppError('Autor ou tarefa deixou de ser válido. Solicite nova proposta.',409);
+  }
+  apply(id){
+    if(this.stopping)return Promise.reject(new AppError('Central encerrando.',503));
+    const promise=this.performApply(id);this.pendingApplies.add(promise);void promise.then(()=>this.pendingApplies.delete(promise),()=>this.pendingApplies.delete(promise));return promise;
+  }
+  async performApply(id){
+    const op=this.detail(id);if(op.status==='committed')return op;
+    this.assertReview(op);this.applying++;
+    try{return await this.gateway.apply(id,()=>this.assertReview(op));}
+    finally{this.applying--;this.changed();}
+  }
+  async inspect(id){this.detail(id);return this.gateway.inspectUncertain(id);}
+  async stop(){this.stopping=true;await Promise.allSettled([...this.pendingApplies]);}
+}

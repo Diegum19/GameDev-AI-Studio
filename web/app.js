@@ -62,16 +62,21 @@ refresh().then(events).catch(e=>notice(e.message));
 const operationStatus={prepared:'Aguardando revisão',applying:'Aplicando e verificando',committed:'Aplicada e verificada',rejected:'Recusada pelo Studio',uncertain:'Resultado incerto · recurso bloqueado'};
 function renderRobloxState(){
   const selection=state.roblox?.selection;
-  $('#studio-status').textContent=selection?`${selection.name} · ${selection.testWrites?'Escrita de teste habilitada':'Somente leitura'}`:'Nenhum Studio selecionado';
+  const team=state.team?.mode!=='local',host=state.team?.mode==='host';
+  $('#studio-status').textContent=selection?`${selection.name} · ${team?'Referência da equipe · ':''}${selection.testWrites?'Revisão de teste na central':'Somente leitura'}`:'Nenhum Studio selecionado';
+  $('#list-studios').hidden=team&&!host;$('#test-writes').disabled=team&&!host;$('#test-writes').checked=!!selection?.testWrites;$('#test-writes').closest('label').hidden=team&&!host;
+  $('#team-studio-info').hidden=!team;$('#team-studio-info').textContent=host?'Ao selecionar, você compartilha os scripts deste Studio com a equipe. As IAs só leem e propõem; você revisa e aplica neste computador. Escrita permitida apenas em lugar local de teste.':'Você acompanha o Studio de referência compartilhado pela central. A seleção e a aplicação são feitas pelo humano naquele computador.';
+  if(reviewedOperation){const valid=!team||reviewedOperation.metadata.team?.shareId===selection?.shareId;$('#approve-review').disabled=!valid||reviewedOperation.status!=='prepared'||!state.capabilities.studioWrite;$('#apply-operation').disabled=$('#approve-review').disabled||!$('#approve-review').checked;}
   $('#studio-workspace').hidden=!selection;
+  const leases=$('#studio-leases');leases.replaceChildren();for(const lease of state.roblox?.leases??[]){const op=state.roblox.operations.find(o=>o.resource===lease.resource),row=element('p','description',`${op?.author??'Equipe'} · reserva temporária de ${op?.path??lease.resource} até ${new Date(lease.expires).toLocaleTimeString('pt-BR')}`);leases.append(row);}
   const container=$('#operations');container.replaceChildren();
   if(!state.roblox?.operations.length)container.append(element('p','description','Nenhuma proposta registrada. Leia um script ou peça uma proposta à sua desenvolvedora.'));
-  for(const op of state.roblox?.operations??[]){const button=element('button','operation-row');button.type='button';button.append(element('strong','',operationStatus[op.status]??op.status),element('small','',new Date(op.created).toLocaleString('pt-BR')));button.onclick=()=>openOperation(op.id).catch(e=>notice(e.message));container.append(button);}
+  for(const op of state.roblox?.operations??[]){const button=element('button','operation-row');button.type='button';button.append(element('strong','',operationStatus[op.status]??op.status),element('small','',`${op.author?'IA de '+op.author+' · ':''}${op.path??''} · ${new Date(op.created).toLocaleString('pt-BR')}`));button.onclick=()=>openOperation(op.id).catch(e=>notice(e.message));container.append(button);}
 }
 async function loadCatalog(){
   const result=await api('roblox/catalog');const target=$('#catalog');target.replaceChildren();
   if(!result.items.length)target.append(element('p','description','Este lugar ainda não contém scripts. A prévia consulta scripts existentes.'));
-  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';const teamMode=state.team?.mode!=='local';$('#script-source').readOnly=teamMode;$('#script-reason').disabled=teamMode;$('#script-form button').hidden=teamMode;$('#script-form button').disabled=teamMode||selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
+  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}&shareId=${encodeURIComponent(result.shareId??'')}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';const teamMode=state.team?.mode!=='local';$('#script-source').readOnly=teamMode;$('#script-reason').disabled=teamMode;$('#script-form button').hidden=teamMode;$('#script-form button').disabled=teamMode||selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
   if(result.truncated)target.append(element('p','description','Catálogo limitado a 200 scripts nesta prévia.'));
 }
 $('#list-studios').onclick=async()=>{
@@ -87,6 +92,7 @@ async function openOperation(id){
   const op=await api(`roblox/operation?id=${encodeURIComponent(id)}`);reviewedOperation=op;$('#operation-review').hidden=false;
   $('#review-name').textContent=op.metadata.path;$('#review-reason').textContent=op.metadata.task;
   $('#review-status').textContent=`${operationStatus[op.status]??op.status}${op.error?' · '+op.error:''}`;
+  $('#review-author').textContent=op.metadata.team?`Proposta da IA de ${op.metadata.team.name}. Aplicação somente pelo humano da central.`:'Proposta local para revisão humana.';
   $('#review-counts').textContent=op.diff.available?`+${op.diff.added}  −${op.diff.removed}`:'Comparação completa abaixo';
   $('#review-before').textContent=op.before_source;$('#review-after').textContent=op.after_source;
   const diff=$('#review-diff');diff.replaceChildren();
@@ -94,8 +100,8 @@ async function openOperation(id){
   let shown=0;for(const part of op.diff.parts){for(const line of part.text.match(/[^\n]*\n|[^\n]+$/g)??[]){if(++shown>1500)break;diff.append(element('div',`diff-line ${part.type}`,`${part.type==='added'?'+':part.type==='removed'?'−':' '} ${line.replace(/\n$/,'')}`));}}
   if(shown>1500)diff.append(element('p','description','Prévia limitada a 1500 linhas. As versões completas estão abaixo.'));
   $('#approve-review').checked=false;$('#apply-operation').disabled=true;
-  $('#approve-review').disabled=op.status!=='prepared'||!state.roblox?.selection?.testWrites;
-  $('#inspect-operation').hidden=!['applying','uncertain'].includes(op.status);
+  $('#approve-review').disabled=op.status!=='prepared'||!state.capabilities.studioWrite||(state.team?.mode!=='local'&&op.metadata.team?.shareId!==state.roblox?.selection?.shareId);
+  $('#inspect-operation').hidden=!['applying','uncertain'].includes(op.status)||(state.team?.mode!=='local'&&state.team.mode!=='host');
 }
 $('#approve-review').onchange=()=>{$('#apply-operation').disabled=!$('#approve-review').checked;};
 $('#apply-operation').onclick=async()=>{

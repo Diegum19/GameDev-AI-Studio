@@ -1,4 +1,6 @@
-# Equipe — prévia 0.3
+# Equipe — prévia 0.4
+
+Na 0.4, a central também compartilha uma referência Roblox: quatro IAs leem, três desenvolvedoras propõem e só o humano da central aplica em ModuleScript local de teste. Não há escrita no Studio do integrante. [Fluxo, proteção e evidências atuais](TEAM_ROBLOX.md). As evidências da tabela abaixo registram a fase de comunicação 0.3.
 
 ## Fluxo disponível
 
@@ -43,4 +45,4 @@ Cada executor tem boot aleatório e geração. Novo boot recusa a sessão antiga
 
 A prova Codex usou apenas a conta local autorizada de Diego, em threads/processos separados. Não demonstra três assinaturas independentes nem ausência de limites do plano. Scripts não recebem credenciais por argumentos de processo: usam IPC, perfis isolados e relatórios sem segredos em `.local`.
 
-Esta fase valida conversa e planejamento. Não inclui escrita Roblox distribuída, identidade persistente de scripts, replicação Team Create, gameplay ou isolamento completo de vários jogos/equipes. O contexto técnico compartilhado é escolhido por IA; controle de acesso não equivale a filtro determinístico de dados pessoais na mensagem.
+A fase 0.3 validou conversa/planejamento; a 0.4 acrescenta análise/proposta na referência central e aplicação humana local de teste. Continuam pendentes escrita distribuída, identidade persistente, replicação Team Create, gameplay e isolamento completo de vários jogos/equipes. O contexto compartilhado é escolhido por IA; controle de acesso não equivale a filtro determinístico de dados pessoais.

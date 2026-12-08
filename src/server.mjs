@@ -21,7 +21,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   };
   const orchestrator=new Orchestrator(store,dataDir,publish,client);
   const roblox=new RobloxGateway(store,{bridge:robloxBridge,publish});
-  const team=new TeamController({dataDir,publish,runtimeFactory:teamRuntimeFactory,coordinator:teamCoordinator});
+  const team=new TeamController({dataDir,publish,runtimeFactory:teamRuntimeFactory,coordinator:teamCoordinator,studioGateway:roblox});
   const agentTokens=new Map([[randomBytes(32).toString('hex'),'developer-local'],[randomBytes(32).toString('hex'),'coordinator-local']]);
   let origin;
   const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
@@ -58,18 +58,18 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
           if(req.method==='POST'&&url.pathname==='/api/team/address')return json(res,200,await team.address((await body(req)).origin));
           throw new AppError('Ação de equipe indisponível.',404);
         }
-        if(team.enabled&&['/api/roblox/propose','/api/roblox/apply'].includes(url.pathname))throw new AppError('Escrita distribuída no Roblox ainda não está liberada. O modo equipe é de conversa e planejamento.',403);
+        if(team.enabled&&url.pathname==='/api/roblox/propose')throw new AppError('No modo equipe, a desenvolvedora propõe após consultar a coordenadora e ler o script. Revise a proposta no histórico.',403);
         if(req.method==='GET' && url.pathname==='/api/state')return json(res,200,{...store.state(),roblox:{selection:roblox.publicSelection(),operations:roblox.operations()},runtime:{status:orchestrator.status,active:orchestrator.active,phase:orchestrator.phase??null,account:orchestrator.account??null},capabilities:{studioWrite:!!roblox.selection?.testWrites,remote:false,phase:'Roblox · revisão de alterações em ambiente de teste'},...(team.enabled?await team.viewState():{team:team.summary()})});
-        if(req.method==='GET' && url.pathname==='/api/roblox/studios')return json(res,200,await roblox.list());
-        if(req.method==='GET' && url.pathname==='/api/roblox/catalog')return json(res,200,await roblox.catalog());
-        if(req.method==='GET' && url.pathname==='/api/roblox/read')return json(res,200,await roblox.read(url.searchParams.get('id')));
-        if(req.method==='GET' && url.pathname==='/api/roblox/operation')return json(res,200,roblox.detail(url.searchParams.get('id')));
+        if(req.method==='GET' && url.pathname==='/api/roblox/studios'){if(team.enabled)team.hostStudio();return json(res,200,await roblox.list());}
+        if(req.method==='GET' && url.pathname==='/api/roblox/catalog')return json(res,200,team.enabled?await team.studioQuery('catalog'):await roblox.catalog());
+        if(req.method==='GET' && url.pathname==='/api/roblox/read')return json(res,200,team.enabled?await team.studioQuery('read',{id:url.searchParams.get('id'),shareId:url.searchParams.get('shareId')??''}):await roblox.read(url.searchParams.get('id')));
+        if(req.method==='GET' && url.pathname==='/api/roblox/operation')return json(res,200,team.enabled?await team.studioQuery('operation',{id:url.searchParams.get('id')}):roblox.detail(url.searchParams.get('id')));
         if(req.method==='POST' && url.pathname==='/api/roblox/select'){
-          const input=await body(req);if(team.enabled&&input.testWrites)throw new AppError('Modo equipe mantém o Studio somente em leitura.',403);return json(res,200,await roblox.select(input.studio,{testWrites:input.testWrites===true}));
+          const input=await body(req);return json(res,200,team.enabled?await team.selectStudio(input.studio,{testWrites:input.testWrites===true}):await roblox.select(input.studio,{testWrites:input.testWrites===true}));
         }
         if(req.method==='POST' && url.pathname==='/api/roblox/propose')return json(res,201,await roblox.propose(await body(req)));
-        if(req.method==='POST' && url.pathname==='/api/roblox/apply'){const input=await body(req);return json(res,200,await roblox.apply(required(input.id,'Proposta')));}
-        if(req.method==='POST' && url.pathname==='/api/roblox/inspect-uncertain'){const input=await body(req);return json(res,200,await roblox.inspectUncertain(required(input.id,'Proposta')));}
+        if(req.method==='POST' && url.pathname==='/api/roblox/apply'){const input=await body(req);return json(res,200,team.enabled?await team.applyStudio(required(input.id,'Proposta')):await roblox.apply(required(input.id,'Proposta')));}
+        if(req.method==='POST' && url.pathname==='/api/roblox/inspect-uncertain'){const input=await body(req);return json(res,200,team.enabled?await team.inspectStudio(required(input.id,'Proposta')):await roblox.inspectUncertain(required(input.id,'Proposta')));}
         if(req.method==='GET' && url.pathname==='/api/messages')return json(res,200,team.enabled?await team.messages(url.searchParams.get('conversation')):store.messages(url.searchParams.get('conversation')));
         if(req.method==='GET' && url.pathname==='/api/events'){
           res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'});res.write(': connected\n\n');streams.add(res);req.on('close',()=>streams.delete(res));return;

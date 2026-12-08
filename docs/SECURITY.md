@@ -1,10 +1,12 @@
-# Controles e limites — 0.3
+# Controles e limites — 0.4
 
 - Painel, MCP e central escutam somente em loopback. Apenas a central de conversação pode ser encaminhada por HTTPS privado. Tailscale não foi autenticado/configurado automaticamente.
 - Convites de uso único expiram em dez minutos; três integrantes ativos no máximo. Credenciais humano/executor distintas, armazenadas como SHA-256 na central. Revogação invalida autenticação, tarefas e requisições em espera.
 - Credenciais de conexão ficam no perfil local com modo 0600 solicitado; isso não equivale a DPAPI ou garantia de ACL no Windows. Um processo com acesso ao perfil pode lê-las. Nenhuma credencial nativa ChatGPT é copiada ou enviada à central.
 - Cada membro só lê seus chats privados e a sala coletiva. Executor vinculado a boot/geração; conclusões antigas são recusadas. Tarefas, consultas e ajuda têm idempotência e limites de fila/ciclo.
-- No modo equipe, agentes só conversam/planejam. Proposta/aplicação Roblox e gateway local anterior são bloqueados pela API. A escrita 0.2 continua restrita ao modo local.
+- No modo equipe, desenvolvedoras leem e propõem no Studio de referência da central; coordenadora/apoio só leem. Só a interface humana da central aplica, em ModuleScript existente de lugar local não publicado. O integrante não seleciona/aplica e seu Studio próprio não recebe escrita. Gateway antigo bloqueado.
+- Proposta vinculada a membro/tarefa/boot/geração/shareId e leitura do hash pela própria desenvolvedora. Troca/reseleção de Studio, reinício, tarefa inválida e revogação impedem uso antigo. Revalidação antes do envio não recolhe comandos já enviados; CAS/journal protegem o recurso nesses casos.
+- Nenhuma IA tem ferramenta de aplicar, Luau arbitrário, Open Cloud, inserir/excluir ou publicar. Inventários reais confirmaram seis ferramentas na desenvolvedora e duas de leitura na coordenadora/apoio.
 - API humana e MCP de agentes usam segredos separados. Agentes não podem selecionar Studio, habilitar escrita nem aplicar propostas.
 - Desenvolvedora sempre consulta a coordenadora automaticamente; sem consulta concluída não pode propor código. A coordenadora não recebe proposta ou consulta recursiva. Limite de quatro trocas por tarefa.
 - MCPs brutos, shell e apps externos ficam desativados nos processos Codex gerenciados. Inventário e allowlist são verificados. Isso não prova sandbox universal contra falhas do Windows ou runtime.

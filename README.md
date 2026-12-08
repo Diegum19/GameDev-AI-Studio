@@ -2,7 +2,7 @@
 
 Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas. Base: Codex App Server oficial, interface própria em português e coordenação persistente.
 
-## Prévia 0.3
+## Prévia 0.4
 
 - A desenvolvedora SEMPRE consulta a coordenadora automaticamente, recebe a resposta e continua sua tarefa. Você acompanha a discussão na sala coletiva e recebe a resposta final no seu chat. Não precisa clicar para consultar nem escrever resumos.
 - team_consult permite aprofundar a discussão, com limite de quatro consultas por tarefa. Sem consulta concluída a IA não consegue preparar propostas de código.
@@ -12,14 +12,18 @@ Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construír
 - Catálogo e leitura do Roblox pelo MCP oficial. IA propõe; humano revisa diff e aplica.
 - Escrita em ModuleScripts existentes de lugar local não publicado: reserva, comparação da fonte dentro do Studio, snapshots e auditoria.
 - Fonte obsoleta é recusada. Resultado incerto mantém bloqueio, sem repetição automática.
+- As quatro IAs leem o Studio de referência compartilhado pela central. Desenvolvedoras propõem; coordenadora e apoio só leem. Propostas identificam autora, tarefa e sessão, com diff e snapshots.
+- Só o humano da central seleciona o Studio e aplica propostas. Escrita limitada a ModuleScript local de teste, sem escrita distribuída/Team Create.
 
-O protocolo de equipe foi validado em três processos separados no mesmo PC, inclusive com três desenvolvedoras e uma coordenadora Codex real. Isso não valida três máquinas físicas ou as contas dos amigos. Conexões remotas exigem HTTPS por rede privada; o Tailscale local está instalado, mas sem login. No modo equipe, escrita no Roblox permanece bloqueada. O modo local mantém a escrita de teste validada em 0.2. Não há criação/exclusão de scripts, objetos ou backup integral.
+O fluxo passou com três executores em processos separados, quatro papéis Codex reais e um Studio local real. Três desenvolvedoras propuseram sobre a mesma fonte; a aplicação representada pelo teste aceitou uma proposta e recusou as duas obsoletas. Isso não valida três máquinas físicas, contas dos amigos ou Team Create. Conexões remotas exigem HTTPS privado; Tailscale local está sem login. Criação/exclusão de scripts, objetos e backup integral continuam pendentes.
 
 ## Abrir
 
-Instalador: dist/GameDev AI Studio Setup 0.3.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; leitura do Roblox requer também o MCP oficial. O runtime Codex ainda não está incluído no instalador.
+Instalador: dist/GameDev AI Studio Setup 0.4.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex ainda não está incluído no instalador.
 
 Para colaboração, abra **Equipe e conexão**. Um PC cria a central; os outros entram com endereço HTTPS privado e convite individual. Mantenha o aplicativo aberto na central. O assistente não configura a rede automaticamente nesta versão. [Conexão e evidências](docs/TEAM_NETWORK.md).
+
+Na central, abra **Recursos e reservas**, selecione o Studio para compartilhar com a equipe e peça uma tarefa à desenvolvedora. Ela consulta a coordenadora, lê o código e pode propor. Revise autoria, motivo, diff e versões antes de aprovar. Só habilite alterações em lugar local de teste. Os amigos acompanham a mesma referência e não aplicam no Studio próprio. [Integração das quatro IAs](docs/TEAM_ROBLOX.md).
 
 Para o modo local de teste do Roblox:
 
@@ -45,6 +49,8 @@ Node >=24.13, pnpm e Codex. Dependências fixadas no lockfile.
 - pnpm test:team
 - pnpm test:team:codex
 - pnpm test:team:ui
+- pnpm test:team:roblox
+- pnpm test:team:roblox:codex --studio=ID-DO-STUDIO-DE-TESTE
 - node scripts/prove-roblox-agent.mjs ID-DO-STUDIO-DE-TESTE
 - pnpm dist:win
 
@@ -53,3 +59,5 @@ Provas de IA usam turnos reais da assinatura. test:team simula respostas de IA, 
 [Requisitos](PRODUCT_SPEC.md) · [Pesquisa das bases](docs/REUSE_AUDIT.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Integração Roblox](docs/ROBLOX_INTEGRATION.md) · [Estado](docs/STATUS.md) · [Roteiro](docs/ROADMAP.md) · [Segurança](docs/SECURITY.md)
 
 O repositório do aplicativo é privado. GitHub/Rojo não serão requisitos para os jogos. Licenças e créditos: THIRD_PARTY_NOTICES.md.
+
+test:team:roblox simula IA/Studio, com HTTP e três processos reais. A variante :codex exige GameDevTeamGatewayTest com marcador de fixture em Studio local não publicado: usa quatro papéis Codex reais, representa a revisão humana pelo harness e restaura o módulo por operação auditada. Não cria a fixture automaticamente nem deve ser usada em jogo real. A prova desta etapa removeu ao final apenas a fixture criada por nós, devolvendo a Baseplate sem scripts.

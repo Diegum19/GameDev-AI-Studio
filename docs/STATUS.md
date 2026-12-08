@@ -1,33 +1,35 @@
-# Continuidade — prévia 0.3, 07/12/2026
+# Continuidade — prévia 0.4, 07/12/2026
 
 ## Decisões de Diego
 
-A desenvolvedora SEMPRE consulta a coordenadora automaticamente. O humano não encaminha mensagens nem aciona a consulta. Há ajuda entre colegas, sala coletiva, chat privado da desenvolvedora e chat privado separado da coordenadora. Três humanos/quatro papéis de IA, sem divisão permanente de sistemas. Como os amigos estão indisponíveis, Diego autorizou simular os PCs para avançar.
+Três humanos/quatro papéis de IA, sem divisão permanente de sistemas. A desenvolvedora SEMPRE consulta automaticamente a coordenadora antes de continuar cada tarefa; o humano não encaminha mensagens. Sala coletiva, ajuda entre colegas, chats privados separados da desenvolvedora/coordenadora. Amigos indisponíveis: Diego autorizou simular os PCs e avançar na integração Roblox, preservando a proteção contra sobrescritas.
 
-## Implementado e validado
+## Implementado
 
-- Proteção local 0.2 preservada: MCP oficial, catálogo/leitura, diff, snapshots, journal, comparação no callback UpdateSourceAsync e aplicação humana apenas em ModuleScript existente de lugar local não publicado.
-- Central separada, três integrantes, convites de dez minutos, escopos humano/executor, revogação, presença, fila SQLite, correlação e proteção por boot/geração.
-- Executor por PC e uma coordenadora na central, com autenticação nativa local do Codex. Nenhuma credencial ChatGPT compartilhada.
-- Consulta inicial obrigatória, discussão adicional e team_ask_peer. A colega consulta a coordenadora antes de ajudar e devolve a resposta automaticamente.
-- Sessão de apoio sem ferramentas atende colegas enquanto a desenvolvedora trabalha; teste de pedidos cruzados passou sem deadlock.
-- Tela Equipe e conexão: criar central/entrar, endereço, convites, integrantes, revogação e reconexão. Presença do PC não é apresentada como login Codex verificado.
-- Modo equipe limitado a conversa/planejamento: APIs de proposta/aplicação e gateway Roblox de agentes bloqueados.
+- Comunicação 0.3 preservada: convites, revogação, boot/geração, fila, memória, correlação, chats privados e ajuda assíncrona.
+- Um Studio de referência selecionado pelo humano da central, compartilhado com as quatro IAs. Não é escrita distribuída em três Studios.
+- Desenvolvedora: seis ferramentas (consulta, ajuda, estado, catálogo, leitura, proposta). Coordenadora e sessão de apoio: somente catálogo/leitura, em credenciais/inventários separados. MCP bruto, shell, apps e aplicação de código não são expostos.
+- Proposta exige consulta concluída e leitura da versão pela própria autora na tarefa atual. Recibo persistido com membro/tarefa/boot/geração/shareId/script/hash. Nova seleção gera nova sessão, invalidando leituras/propostas antigas.
+- Autoria/tarefa/sessão no journal local, diff e snapshots existentes. Histórico local anterior não é compartilhado. Só o humano da central seleciona Studio e aplica; integrante acompanha a referência e não controla seu Studio por este fluxo.
+- Escrita somente em ModuleScript existente de lugar local não publicado. Reserva exclusiva, journal antes da rede, CAS no callback UpdateSourceAsync e verificação posterior continuam obrigatórios. Resultado incerto mantém bloqueio mesmo após expirar.
+- Aplicação revalida autora/tarefa/sessão antes e após a leitura; revogação/tarefa falha ou substituída bloqueiam despacho novo. Encerramento aguarda aplicações pendentes antes de fechar os bancos.
 
-35 testes convencionais passaram, incluindo recusa de iniciar modelos sem login ChatGPT (sem fallback para API paga). A prova em três processos separados passou com IA simulada e com Codex real. Na prova real, a desenvolvedora de Diego consultou a coordenadora e pediu ajuda às duas colegas; ambas também consultaram a coordenadora; a conclusão voltou ao chat privado. Todos os processos usaram o login local de Diego, em um PC físico. Isso não valida as contas ou PCs dos amigos. A prova da interface Electron com dados/respostas de teste passou: criar central, convite, três integrantes, quatro cartões, consulta/ajuda e retorno aos chats.
+## Evidências
 
-Relatórios detalhados em .local: team-simulation-proof.json, team-real-proof.json e team-ui-proof.json. Scripts reproduzíveis em scripts/prove-team*. Sem segredos/bancos privados no Git. A prova de escrita Roblox 0.2 foi feita anteriormente apenas na fixture GameDevGatewayTest e sua fonte foi restaurada; esta fase de rede não alterou o Studio.
+52 testes convencionais passaram, incluindo três autoras concorrentes, scripts diferentes, leitura por autora/tarefa, revogação em voo, reinício, proposta obsoleta, corrida, incerteza, inventários, privacidade e bloqueio de aplicação no desktop do integrante.
 
-Instalador NSIS 0.3.0 gerado. Smoke do executável empacotado passou duas vezes: central online, SQLite, login ChatGPT, somente três ferramentas do gateway de conversação, escrita desabilitada e identidade preservada após reiniciar. Os 25 arquivos de runtime/interface do ASAR correspondem ao código atual (manifesto comparado pelos campos relevantes, pois o builder o transforma). Não instalamos o programa no perfil real do usuário. SHA-256 do instalador: `8873753EF77B03D05A3115811F3774AA635C33523F8BBF019D9DB6BAD344B8C5`.
+Prova HTTP com três executores em processos separados passou com IA/Studio simulados e com quatro papéis Codex reais em Studio local real. Três propostas tiveram a mesma base; coordenadora e todas as desenvolvedoras leram a fonte pelo gateway; duas ajudas voltaram às colegas e as conclusões aos chats privados. Nenhuma escrita antes da revisão representada pelo harness local de teste. Uma aplicação local passou e as duas propostas obsoletas foram recusadas. Repetir a aprovação não escreveu novamente. Inventários reais: seis ferramentas na desenvolvedora, duas na coordenadora/apoio.
 
-## Rede e limites
+Usamos apenas o login ChatGPT local de Diego, sem API paga ou credenciais copiadas. Não valida PCs/contas dos amigos ou Team Create. O Studio Place3 observado era Baseplate local vazia, em Edit, placeId/universeId zero. Criamos só GameDevTeamGatewayTest; sua fonte foi restaurada por nova operação auditada e depois a fixture foi removida com identidade, atributo e fonte conferidos. A Baseplate voltou a zero scripts. Nenhuma publicação.
 
-Tailscale 1.106.4 está instalado e retornou NeedsLogin, sem peers conectados. Não configuramos rede global, login, Funnel ou portas públicas. TeamHub escuta somente em loopback; TeamClient exige HTTPS para outros computadores. [Procedimento e evidências](TEAM_NETWORK.md).
+Prova Electron com IA/Studio simulados passou: equipe, convite, quatro cartões, ajuda/chats, seleção compartilhada, diff/autora e aplicação pela interface humana com CAS/snapshots. Resultados privados em .local/team-roblox-real-proof.json, team-roblox-simulation-proof.json, team-ui-proof.json e team-studio-cleanup.json; scripts reproduzíveis em scripts/prove-team-roblox.mjs e scripts/prove-team-ui.cjs.
 
-Ainda falta validar três máquinas físicas/contas individuais e proxy HTTPS privado. O instalador depende do Codex autenticado instalado em cada PC; login/rede guiados e runtime integrado pendem. Credenciais/bancos não têm DPAPI/criptografia nesta prévia. O resumo técnico é produzido por IA e não garante omissão perfeita de todo dado pessoal.
+Instalador NSIS 0.4.0 gerado, sem instalação no perfil real. Smoke do executável passou na criação e após reiniciar: SQLite, login ChatGPT, mesma identidade/membro, referência Studio real em leitura e inventários 6/2/2. Os 27 arquivos de runtime/interface do ASAR correspondem ao código atual, com comparação dos campos relevantes do manifesto transformado pelo builder. SHA-256 do instalador: `AE151C7FE2D87D0B19E3BF42F3F62FF44D9AB0E4F1D5AD7AAE28DCEA4D011341`.
 
-Jogos publicados/Team Create continuam somente leitura. GetDebugId é identidade de sessão local, não distribuída. Pendentes: objetos, criação/exclusão, dependências avançadas, recuperação definitiva de resultados incertos e backup integral. Não liberar escrita distribuída com base na prova de mensagens.
+## Limites e continuidade
 
-## Repositório
+Antes de escrita distribuída: identidade persistente, replicação Team Create/Drafts, vários Studios, testes de rede física/contas distintas e reconciliação definitiva de resultados incertos. Publicados/Team Create continuam sem escrita. GetDebugId é identidade de sessão da referência central, nunca equivalência entre PCs. Objetos, criação/exclusão, dependências avançadas, recursos protegidos, backup integral e isolamento completo entre jogos/equipes seguem pendentes.
 
-Diegum19/GameDev-AI-Studio deve permanecer privado. Histórico de Diego preservado. O Git local não tem credencial direta; envio pelo conector GitHub, comparação da árvore e importação do objeto de commit por SHA. Dados, provas e instaladores ficam fora do Git.
+Tailscale estava em NeedsLogin na última inspeção; nenhuma configuração global foi alterada. Somente serviço de equipe pode ser encaminhado por HTTPS privado. Instalador depende de Codex autenticado instalado; runtime integrado e login/rede guiados pendem. Credenciais locais/bancos ainda sem DPAPI/criptografia. O contexto compartilhado é escolhido por IA, sem filtro determinístico de todo dado pessoal.
+
+Repositório Diegum19/GameDev-AI-Studio deve permanecer privado. Histórico original preservado; envio pelo conector e comparação SHA da árvore, pois o Git local não tem credencial direta. .local, bancos, provas, fontes do jogo e instaladores ficam fora do Git. [Arquitetura](ARCHITECTURE.md), [decisão da referência central](DECISIONS/002-team-studio-reference.md) e [protocolo/evidências Roblox](TEAM_ROBLOX.md).

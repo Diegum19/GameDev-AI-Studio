@@ -24,7 +24,7 @@ export function createTeamUI({api,refresh,notice,element}){
     $('#team-admin').hidden=team.mode!=='host';$('#team-address-status').textContent=team.remoteReady?`Endereço informado: ${team.origin}. A conexão dos amigos ainda precisa ser validada.`:'Sua central está disponível somente neste computador. Configure a rede privada quando os amigos puderem participar.';
     if(document.activeElement!==$('#team-origin'))$('#team-origin').value=team.remoteReady?team.origin:'';
     if(inviteExpires&&Date.now()>=inviteExpires){$('#team-invite-code').value='';$('#team-invite-result').hidden=true;inviteExpires=0;}
-    $('#test-writes').checked=false;$('#test-writes').disabled=true;$('#script-form button').disabled=true;$('#approve-review').disabled=true;$('#apply-operation').disabled=true;
+    $('#script-form button').disabled=true;
   }
   return{render};
 }

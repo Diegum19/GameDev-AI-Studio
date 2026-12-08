@@ -1,5 +1,13 @@
 # Integração Roblox — 07/12/2026
 
+## Equipe 0.4
+
+As quatro IAs acessam a referência da central: desenvolvedoras têm catálogo/leitura/proposta; coordenadora e apoio só catálogo/leitura. Só a interface humana da central aplica em ModuleScript local não publicado. Não há escrita nos Studios dos amigos. Consulta, leitura por tarefa/autora, shareId e boot/geração precedem o gateway existente.
+
+Prova com três executores em processos separados e quatro papéis Codex reais: todos leram a fixture no Studio real; três propostas preservaram a mesma base, duas ajudas voltaram às colegas e nenhuma fonte mudou antes da aprovação representada pelo harness. Uma aplicação passou; as duas antigas foram recusadas por base obsoleta. A fixture foi restaurada por nova operação auditada e removida com identidade, atributo e fonte conferidos. A Baseplate voltou a zero scripts.
+
+52 testes convencionais e a interface Electron passaram. Na interface, IA/Studio foram simulados; na prova acima, Codex/Studio foram reais, com PCs/aprovação humana representados pelo teste. [Detalhes](TEAM_ROBLOX.md). As seções seguintes registram provas originais 0.2; CAS/journal continuam em uso.
+
 ## Resultado real
 
 O Studio local Place1, em modo Edit e não publicado, foi utilizado como teste. O aplicativo conectou diretamente ao MCP oficial. Criamos somente a fixture ServerScriptService.GameDevGatewayTest (ModuleScript); ela não é executada pelo gateway e sua fonte original foi restaurada ao final da prova.

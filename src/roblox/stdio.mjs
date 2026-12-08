@@ -18,7 +18,7 @@ export class McpClient {
         this.pending.delete(msg.id);clearTimeout(p.timer);
         if(msg.error)p.reject(new Error(msg.error.message));else p.resolve(msg.result);
       });
-      const result=await this.request('initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'GameDev-AI-Studio-Gateway',version:'0.2.0'}});
+      const result=await this.request('initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'GameDev-AI-Studio-Gateway',version:'0.4.0'}});
       if(!result?.protocolVersion)throw new Error('Handshake MCP inválido.');
       this.child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
       return result;

@@ -12,8 +12,10 @@ else app.whenReady().then(async()=>{
     let report;
     if(process.env.GAMEDEV_TEAM_SMOKE){
       if(!service.team.enabled)await service.team.host({name:'Teste do executável',port:0});
+      if(process.env.GAMEDEV_TEAM_STUDIO)await service.team.selectStudio(process.env.GAMEDEV_TEAM_STUDIO,{testWrites:false});
       const account=await service.team.connect(),state=await service.team.teamState(),view=await service.team.viewState();
-      report={sqlite:service.store.state().projects.length===1,account,team:{mode:state.mode,status:state.status,memberId:state.memberId,members:state.members.length,studioWrite:view.capabilities.studioWrite},inventory:service.team.worker.runtime.client.inventorySummary};
+      await service.team.hub.coordinator.client.account();await service.team.worker.runtime.helper.account();
+      report={sqlite:service.store.state().projects.length===1,account,team:{mode:state.mode,status:state.status,memberId:state.memberId,members:state.members.length,studioWrite:view.capabilities.studioWrite,reference:state.roblox?.selection?.scope??null},inventory:service.team.worker.runtime.client.inventorySummary,coordinatorInventory:service.team.hub.coordinator.client.inventorySummary,helperInventory:service.team.worker.runtime.helper.inventorySummary};
     }else report={sqlite:service.store.state().projects.length===1,account:await service.orchestrator.connect()};
     require('node:fs').writeFileSync(process.env.GAMEDEV_SMOKE,JSON.stringify(report,null,2));
     app.quit();return;

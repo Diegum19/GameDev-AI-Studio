@@ -7,14 +7,18 @@ import {TeamDatabase,digest,secret} from './database.mjs';
 import {AppError,required} from '../errors.mjs';
 import {TeamCoordinatorRuntime} from './runtime.mjs';
 import {teamOrigin} from './client.mjs';
+import {TeamStudio,teamStudioTools} from './studio.mjs';
+import {startGuardMcp} from '../guard-mcp.mjs';
 
-export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,clock=Date.now,pollMs=15000}={}){
+export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,studioGateway,clock=Date.now,pollMs=15000}={}){
   if(advertisedOrigin){advertisedOrigin=teamOrigin(advertisedOrigin);if(!advertisedOrigin.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');}
   await mkdir(dataDir,{recursive:true});const database=new TeamDatabase(resolve(dataDir,'team.sqlite'),{clock});
   let adminToken;try{adminToken=(await readFile(resolve(dataDir,'admin.secret'),'utf8')).trim();}catch(e){if(e.code!=='ENOENT')throw e;adminToken=secret();await writeFile(resolve(dataDir,'admin.secret'),adminToken,{mode:0o600});}
-  const runtime=coordinator??new TeamCoordinatorRuntime(database,resolve(dataDir,'coordinator'));
   const events=new EventEmitter();events.setMaxListeners(30);let stopping=false,origin,queue=Promise.resolve();const pending=new Map();
   const signal=()=>events.emit('change');
+  const studio=new TeamStudio(database,studioGateway,signal),coordinatorToken=secret(),readTools=teamStudioTools('coordinator');
+  const coordinatorMcp=await startGuardMcp([{token:coordinatorToken,tools:readTools,call:(name,args)=>studio.call(name,args)}]);
+  const runtime=coordinator??new TeamCoordinatorRuntime(database,resolve(dataDir,'coordinator'),{origin:coordinatorMcp.origin,token:coordinatorToken,tools:readTools.map(t=>t.name)});
   const wait=(ms)=>new Promise(resolve=>{const done=()=>{clearTimeout(timer);events.off('change',done);resolve();};const timer=setTimeout(done,ms);events.once('change',done);});
   function enqueue(fn){const next=queue.catch(()=>{}).then(fn);queue=next;return next;}
   function centralTask(id){
@@ -75,7 +79,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
     throw new AppError('Ajuda ainda pendente; não houve reenvio automático.',504);
   }
   const rate=new Map();
-  async function body(req){let value='';for await(const chunk of req){value+=chunk;if(Buffer.byteLength(value)>100000)throw new AppError('Requisição grande demais.',413);}try{return JSON.parse(value);}catch{throw new AppError('JSON inválido.');}}
+  async function body(req){let value='';for await(const chunk of req){value+=chunk;if(Buffer.byteLength(value)>600000)throw new AppError('Requisição grande demais.',413);}try{return JSON.parse(value);}catch{throw new AppError('JSON inválido.');}}
   const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
   const server=createServer(async(req,res)=>{
     try{
@@ -84,7 +88,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       if(!allowed.has(req.headers.host))throw new AppError('Host não permitido.',403);
       if(req.headers.origin && ![origin,advertisedOrigin].includes(req.headers.origin))throw new AppError('Origem não permitida.',403);
       const url=new URL(req.url,origin);const token=(req.headers.authorization??'').replace(/^Bearer /,'');
-      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.3.0',scope:'conversation-only'});
+      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.4.0',scope:'central-reference'});
       if(req.method==='POST'&&url.pathname==='/team/v1/join'){
         const key=req.socket.remoteAddress;const bucket=rate.get(key)??{start:clock(),n:0};if(clock()-bucket.start>60000){bucket.n=0;bucket.start=clock();}bucket.n++;rate.set(key,bucket);if(bucket.n>20)throw new AppError('Muitas tentativas. Aguarde um minuto.',429);
         const input=await body(req);const joined=database.join(input.invite,input.name);signal();return send(res,201,joined);
@@ -112,10 +116,14 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
         if(req.method==='POST'&&url.pathname.endsWith('/complete')){const input=await body(req);const result=database.complete(member,boot,input.taskId,input);signal();return send(res,200,{status:result.status});}
         if(req.method==='POST'&&url.pathname.endsWith('/consult'))return send(res,200,await consult(member,boot,await body(req)));
         if(req.method==='POST'&&url.pathname.endsWith('/peer'))return send(res,200,await askPeer(member,boot,await body(req)));
-        if(req.method==='GET'&&url.pathname.endsWith('/state'))return send(res,200,{members:database.roster(),decisions:database.state(member).decisions});
+        if(req.method==='POST'&&url.pathname==='/team/v1/worker/studio'){const input=await body(req);return send(res,200,await studio.call(input.name,input.args,{member,boot,taskId:input.taskId}));}
+        if(req.method==='GET'&&url.pathname.endsWith('/state'))return send(res,200,{members:database.roster(),decisions:database.state(member).decisions,roblox:studio.state()});
         throw new AppError('Ação de executor não permitida.',404);
       }
-      if(req.method==='GET'&&url.pathname==='/team/v1/state')return send(res,200,database.state(member));
+      if(req.method==='GET'&&url.pathname==='/team/v1/state')return send(res,200,{...database.state(member),roblox:studio.state()});
+      if(req.method==='GET'&&url.pathname==='/team/v1/studio/catalog')return send(res,200,await studio.catalog());
+      if(req.method==='GET'&&url.pathname==='/team/v1/studio/read')return send(res,200,await studio.read({id:url.searchParams.get('id'),shareId:url.searchParams.get('shareId')}));
+      if(req.method==='GET'&&url.pathname==='/team/v1/studio/operation')return send(res,200,studio.detail(url.searchParams.get('id')));
       if(req.method==='GET'&&url.pathname==='/team/v1/messages')return send(res,200,database.messages(member,url.searchParams.get('conversation')));
       if(req.method==='GET'&&url.pathname==='/team/v1/events'){
         const after=Number(url.searchParams.get('after')??0);if(!Number.isSafeInteger(after)||after<0)throw new AppError('Cursor inválido.');
@@ -129,8 +137,8 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
     }catch(e){if(!res.headersSent)send(res,e.status??500,{error:e.message});else res.end();}
   });
   server.on('clientError',(_,socket)=>socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'));
-  try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});}catch(e){await runtime.close();database.close();throw e;}origin=`http://127.0.0.1:${server.address().port}`;
+  try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});}catch(e){await runtime.close();await coordinatorMcp.close();database.close();throw e;}origin=`http://127.0.0.1:${server.address().port}`;
   for(const task of database.db.prepare("SELECT id FROM tasks WHERE status='queued' AND kind IN ('general','private-coordinator')").all())void centralTask(task.id);
   let closing;
-  return{origin,adminToken,database,notify:signal,setAdvertisedOrigin(value){value=teamOrigin(value);if(!value.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');advertisedOrigin=value;},close(){return closing??= (async()=>{stopping=true;const closed=new Promise(resolve=>server.close(resolve));signal();await runtime.close();await queue.catch(()=>{});await closed;database.close();})();}};
+  return{origin,adminToken,database,studio,coordinator:runtime,notify:signal,setAdvertisedOrigin(value){value=teamOrigin(value);if(!value.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');advertisedOrigin=value;},close(){return closing??= (async()=>{stopping=true;const closed=new Promise(resolve=>server.close(resolve));signal();await runtime.close();await coordinatorMcp.close();await queue.catch(()=>{});await studio.stop();await closed;database.close();})();}};
 }

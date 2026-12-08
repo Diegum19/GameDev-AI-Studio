@@ -1,4 +1,4 @@
-# Arquitetura atual — prévia 0.3
+# Arquitetura atual — prévia 0.4
 
 Electron oferece interface sem Node no renderer, com sandbox, contextIsolation e trava de instância única. Um servidor HTTP escuta apenas em 127.0.0.1, em porta aleatória. A API humana usa um segredo distinto das capacidades dos agentes; Host, Origin, limites de texto e CSP são verificados.
 
@@ -10,11 +10,17 @@ A central guarda membros, hashes de credenciais com escopos humano/executor, con
 
 Cada executor tem boot aleatório e geração. A mesma execução retoma comunicação sem duplicar o modelo; novo boot invalida a anterior após desconexão/expiração de presença. Reinício da central interrompe tarefas em execução e preserva a fila. Tarefas de IA interrompidas não são repetidas automaticamente. Só a confirmação convencional do resultado tem até três tentativas; o resultado também fica salvo localmente.
 
-Cada desenvolvedora tem conversa principal e sessão de apoio independente, para ajudar enquanto está ocupada. O apoio recebe somente o pedido técnico compartilhado e a orientação da coordenadora, sem ferramentas ou histórico privado. São quatro papéis lógicos de IA, com sessões auxiliares. A coordenadora central serializa os turnos, com contexto coletivo e contextos privados separados por humano.
+Cada desenvolvedora tem conversa principal e sessão de apoio independente, para ajudar enquanto está ocupada. O apoio recebe só o pedido técnico compartilhado e a orientação da coordenadora, sem histórico privado; dispõe apenas de catálogo/leitura do Studio compartilhado. São quatro papéis lógicos, com sessões auxiliares. A coordenadora serializa turnos com contextos coletivo e privados separados.
 
 team_ask_peer exige consulta concluída, escolhe colega online e espera sua resposta pela central. A colega também consulta a coordenadora antes de ajudar. Limites: quatro consultas e dois pedidos de ajuda por tarefa principal; uma consulta e nenhum repasse na sessão de apoio. A sala coletiva registra as trocas; a conclusão principal vai ao chat privado de origem. Long polling avisa executores/interfaces sem consumir modelos ociosos.
 
-O modo equipe oferece apenas team_consult, team_ask_peer e team_status no MCP local. O gateway Roblox de agentes e as rotas humanas de proposta/aplicação ficam bloqueados nesse modo. Não distribuímos GetDebugId como identidade entre PCs. [Protocolo e evidências](TEAM_NETWORK.md).
+O MCP da desenvolvedora reúne team_consult, team_ask_peer, team_status, studio_catalog, studio_read e studio_propose. Coordenadora e apoio têm credenciais/inventários próprios com só catálogo/leitura. startGuardMcp valida origem, autenticação, inventário e argumentos; os MCPs ficam em portas locais não encaminhadas. O gateway antigo continua bloqueado no modo equipe.
+
+TeamStudio compartilha somente um Studio da central, por seleção humana. shareId aleatório e nonce da seleção invalidam propostas/leituras antigas, inclusive ao selecionar novamente o mesmo lugar. studio_reads registra membro, tarefa, boot, geração, sessão, script e hash. Propor exige consulta concluída e leitura desta versão pela própria desenvolvedora na tarefa atual. Apoio não propõe.
+
+Propostas usam o journal local existente, com autoria e correlação de equipe. Só o humano da central aplica. A aplicação revalida autora/tarefa/sessão antes e após a leitura e usa reserva/CAS 0.2. O fechamento aguarda aplicações pendentes antes de fechar o banco. Histórico local anterior não é compartilhado.
+
+Não distribuímos GetDebugId como identidade entre Studios. Outros PCs acessam a referência central por RPC autenticado, sem escrever no Studio próprio. Identidade/replicação Team Create seguem pendentes. [Decisão](DECISIONS/002-team-studio-reference.md), [provas Roblox](TEAM_ROBLOX.md) e [rede](TEAM_NETWORK.md).
 
 ## Coordenação automática
 

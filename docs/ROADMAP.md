@@ -1,4 +1,4 @@
-# Roteiro atual — 0.3
+# Roteiro atual — 0.4
 
 ## Entregue
 
@@ -13,6 +13,8 @@
 - Instalador NSIS e smoke do executável empacotado.
 - Modos central/integrante no mesmo aplicativo, convites, revogação, presença, fila, reconexão e ajuda automática entre desenvolvedoras.
 - Prova em três processos separados com quatro papéis de IA reais pelo Codex, sem depender dos PCs dos amigos.
+- Referência Roblox na central, leitura das quatro IAs e propostas por desenvolvedora com autoria e leitura vinculada a tarefa/sessão.
+- Aplicação humana local na central com reservas/CAS/journal. Prova Studio/Codex reais recusou duas propostas obsoletas após a primeira aplicação. Escrita em vários Studios/Team Create permanece bloqueada.
 
 ## Próximas fases
 

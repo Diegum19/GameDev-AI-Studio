@@ -3,7 +3,7 @@ import {AppError,required} from '../errors.mjs';
 import {RobloxBridge} from './bridge.mjs';
 import {sourceDiff} from './diff.mjs';
 export const sourceHash=source=>createHash('sha256').update(source,'utf8').digest('hex');
-const same=(a,b)=>a.studio===b.studio && a.dataModel===b.dataModel;
+const same=(a,b)=>a.studio===b.studio && a.dataModel===b.dataModel&&(!a.nonce||!b.nonce||a.nonce===b.nonce);
 export class RobloxGateway{
   constructor(store,{bridge=new RobloxBridge(),publish=()=>{}}={}){this.store=store;this.bridge=bridge;this.publish=publish;this.selection=null;this.nonce=randomUUID();}
   async list(){return this.bridge.list();}
@@ -13,7 +13,7 @@ export class RobloxGateway{
     if(!found || found.mode!=='Edit')throw new AppError('Selecione um Studio em modo de edição.',409);
     const catalog=await this.bridge.catalog(studio);
     if(testWrites && (found.persistedToCloud!==false || catalog.placeId!==0 || catalog.universeId!==0))throw new AppError('Escrita de teste permitida somente em um lugar local não publicado.',403);
-    this.selection={studio,dataModel:required(catalog.dataModel,'DataModel'),testWrites:!!testWrites,nonce:this.nonce,name:found.name};
+    this.nonce=randomUUID();this.selection={studio,dataModel:required(catalog.dataModel,'DataModel'),testWrites:!!testWrites,nonce:this.nonce,name:found.name};
     this.publish('state',{});return {selection:this.publicSelection(),catalog};
   }
   publicSelection(){if(!this.selection)return null;const {nonce,...selection}=this.selection;return selection;}
@@ -27,7 +27,8 @@ export class RobloxGateway{
     return {...r,hash:sourceHash(r.source),resource:this.resource(selection,id)};
   }
   async propose({id,source,expectedHash,task,requestId},actor='developer-local',coordination){
-    if(actor!=='developer-local')throw new AppError('Este agente não tem permissão para propor alterações.',403);
+    if(actor!=='developer-local'&&!(actor===`team-developer:${coordination?.team?.memberId}`&&coordination?.assert))throw new AppError('Este agente não tem permissão para propor alterações.',403);
+    coordination?.assert();
     required(task,'Motivo',2000);required(requestId,'Identificador',100);required(expectedHash,'Versão base',64);
     if(typeof source!=='string'||Buffer.byteLength(source)>131072)throw new AppError('Fonte inválida ou grande demais.');
     const selection=this.requireSelection();
@@ -39,15 +40,16 @@ export class RobloxGateway{
     if(!this.selection || !same(selection,this.selection))throw new AppError('Seleção mudou durante a leitura.',409);
     return this.store.transaction(()=>{
       const duplicate=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(requestId);
-      if(duplicate){if(duplicate.owner!==actor||duplicate.resource!==current.resource||duplicate.after_source!==source)throw new AppError('Identificador já usado por outra proposta.',409);return this.detail(duplicate.id);}
-      this.store.db.prepare('INSERT INTO write_operations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(requestId,'initial',current.resource,actor,0,'prepared',current.source,source,current.hash,sourceHash(source),JSON.stringify({...selection,id,path:current.path,task,coordinationJob:coordination?.job??null}),null,this.store.clock());
+      if(duplicate){const prior=JSON.parse(duplicate.metadata);if(duplicate.owner!==actor||duplicate.resource!==current.resource||duplicate.after_source!==source||duplicate.before_hash!==expectedHash||prior.task!==task||prior.nonce!==selection.nonce||prior.coordinationJob!==(coordination?.job??null))throw new AppError('Identificador já usado por outra proposta.',409);return this.detail(duplicate.id);}
+      this.store.db.prepare('INSERT INTO write_operations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(requestId,'initial',current.resource,actor,0,'prepared',current.source,source,current.hash,sourceHash(source),JSON.stringify({...selection,id,path:current.path,task,coordinationJob:coordination?.job??null,...(coordination?.team?{team:coordination.team}:{})}),null,this.store.clock());
       this.store.event('initial','roblox.proposed',{operation:requestId,path:current.path});
       this.publish('state',{});return this.detail(requestId);
     });
   }
   detail(id){const op=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(id);if(!op)throw new AppError('Proposta não encontrada.',404);const metadata=JSON.parse(op.metadata);delete metadata.nonce;return {...op,metadata,diff:sourceDiff(op.before_source,op.after_source)};}
   operations(){return this.store.db.prepare('SELECT id,status,resource,error,created FROM write_operations ORDER BY created DESC LIMIT 100').all();}
-  async apply(id){
+  async apply(id,validate=()=>{}){
+    validate();
     const selection=this.requireSelection();
     if(!selection.testWrites)throw new AppError('A escrita de teste não foi habilitada pelo humano.',403);
     const operation=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(id);
@@ -59,6 +61,7 @@ export class RobloxGateway{
     const studios=await this.list();const selected=studios.find(s=>s.id===meta.studio);
     if(selected?.mode!=='Edit' || selected.persistedToCloud!==false)throw new AppError('Ambiente de teste não está mais disponível.',409);
     const current=await this.read(meta.id);
+    validate();
     if(current.hash!==operation.before_hash)throw new AppError('Versão obsoleta: o script foi alterado depois da proposta.',409);
     if(!this.selection || !same(meta,this.selection) || !this.selection.testWrites)throw new AppError('Permissão de teste ou seleção alterada.',409);
     const lease=this.store.reserve({project:'initial',resource:operation.resource,owner:operation.owner,task:id,ttl:60000});

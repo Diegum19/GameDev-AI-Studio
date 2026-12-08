@@ -75,14 +75,14 @@ export class TeamStudio{
     const member=this.database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(b.memberId),task=this.database.db.prepare('SELECT * FROM tasks WHERE id=?').get(b.taskId);
     if(!member||member.boot!==b.boot||member.generation!==b.generation||member.seen<=0||this.database.clock()-member.seen>=45000||!task||task.owner!==member.id||task.boot!==b.boot||task.generation!==b.generation||!['running','completed'].includes(task.status))throw new AppError('Autor ou tarefa deixou de ser válido. Solicite nova proposta.',409);
   }
-  apply(id){
+  apply(id,approval){
     if(this.stopping)return Promise.reject(new AppError('Central encerrando.',503));
-    const promise=this.performApply(id);this.pendingApplies.add(promise);void promise.then(()=>this.pendingApplies.delete(promise),()=>this.pendingApplies.delete(promise));return promise;
+    const promise=this.performApply(id,approval);this.pendingApplies.add(promise);void promise.then(()=>this.pendingApplies.delete(promise),()=>this.pendingApplies.delete(promise));return promise;
   }
-  async performApply(id){
+  async performApply(id,approval){
     const raw=this.gateway.detail(id),human=raw.owner==='human-central'&&raw.metadata.restore?.actor==='human',op=human?raw:this.detail(id);if(op.status==='committed')return op;
     const validate=()=>human?this.ready(op.metadata.restore.shareId):this.assertReview(op);validate();this.applying++;
-    try{return await this.gateway.apply(id,validate);}
+    try{return await this.gateway.apply(id,validate,approval);}
     finally{this.applying--;this.changed();}
   }
   async inspect(id){this.detail(id);return this.gateway.inspectUncertain(id);}

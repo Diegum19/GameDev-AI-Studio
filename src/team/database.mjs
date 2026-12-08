@@ -1,11 +1,12 @@
+import {SecureDatabase} from '../secure-database.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {AppError,required} from '../errors.mjs';
 export const digest=value=>createHash('sha256').update(value).digest('hex');
 export const secret=()=>randomBytes(32).toString('hex');
 export class TeamDatabase{
-  constructor(path,{clock=Date.now}={}){
-    this.clock=clock;this.db=new DatabaseSync(path);
+  constructor(path,{clock=Date.now,secureFiles}={}){
+    this.clock=clock;this.db=secureFiles?new SecureDatabase(path,secureFiles):new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS members(id TEXT PRIMARY KEY,name TEXT NOT NULL,human_hash TEXT NOT NULL UNIQUE,worker_hash TEXT NOT NULL UNIQUE,revoked INTEGER NOT NULL DEFAULT 0,boot TEXT,generation INTEGER NOT NULL DEFAULT 0,seen INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER NOT NULL,consumed INTEGER NOT NULL DEFAULT 0);

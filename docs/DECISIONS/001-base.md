@@ -25,3 +25,7 @@ CodexMonitor exige Rust e toolchain Windows; Agent Room acrescenta federação e
 ## Evidência
 
 Codex 0.172.0 autenticado via ChatGPT: desenvolvedora → coordenadora → desenvolvedora no thread de origem; retomada do thread após reiniciar o processo. Ver docs/VALIDATION.md.
+
+## Atualização 0.8
+
+O instalador agora inclui o executável oficial Codex 0.172.0 do pacote npm verificado por SHA-512, com SHA-256 conferido ao abrir. Sem modificar o executável, copiar autenticação ou incluir recursos opcionais de voz. A seleção continua sendo Codex App Server; outros provedores não foram implementados.

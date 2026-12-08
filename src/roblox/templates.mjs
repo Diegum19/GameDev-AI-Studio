@@ -97,7 +97,7 @@ selected.editors=probe(function() return #game:GetService("DraftsService"):GetEd
 selected.engineIdentity=probe(function() return tostring(s.UniqueId) end)` : ''}
 return emit({dataModel=game:GetDebugId(0),placeId=game.PlaceId,universeId=game.GameId,placeVersion=game.PlaceVersion,edit=game:GetService("RunService"):IsEdit(),drafts=drafts,items=items,truncated=truncated,selected=selected})
 `;}
-export function casCode({id,dataModel,before,after,expires}){
+export function casCode({id,dataModel,before,after,path,expires}){
   if(!Number.isSafeInteger(expires))throw new Error('Prazo inválido.');
   return base+`
 local function permitted()
@@ -113,7 +113,7 @@ local reason="Versão alterada."
 Editor:UpdateSourceAsync(s,function(current)
  accepted=false
  if not permitted() or not s:IsDescendantOf(game) or not allowed(s) then reason="Sessão ou prazo inválido.";return nil end
- if s:GetDebugId(0)~=${luaString(id)} or current~=expected then reason="Versão alterada.";return nil end
+ if s:GetDebugId(0)~=${luaString(id)} or current~=expected ${path?`or s:GetFullName()~=${luaString(path)}`:""} then reason="Versão alterada.";return nil end
  accepted=true
  return replacement
 end)

@@ -10,10 +10,11 @@ import {teamOrigin} from './client.mjs';
 import {TeamStudio,teamStudioTools} from './studio.mjs';
 import {startGuardMcp} from '../guard-mcp.mjs';
 
-export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,studioGateway,clock=Date.now,pollMs=15000,maintenanceMs=5000,peerTimeoutMs=150000}={}){
+export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,studioGateway,secureFiles,clock=Date.now,pollMs=15000,maintenanceMs=5000,peerTimeoutMs=150000}={}){
   if(advertisedOrigin){advertisedOrigin=teamOrigin(advertisedOrigin);if(!advertisedOrigin.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');}
-  await mkdir(dataDir,{recursive:true});const database=new TeamDatabase(resolve(dataDir,'team.sqlite'),{clock});
-  let adminToken;try{adminToken=(await readFile(resolve(dataDir,'admin.secret'),'utf8')).trim();}catch(e){if(e.code!=='ENOENT')throw e;adminToken=secret();await writeFile(resolve(dataDir,'admin.secret'),adminToken,{mode:0o600});}
+  await mkdir(dataDir,{recursive:true});const database=new TeamDatabase(resolve(dataDir,'team.sqlite'),{clock,secureFiles});
+  database.db.exec('CREATE TABLE IF NOT EXISTS hub_identity(id TEXT PRIMARY KEY)');if(!database.db.prepare('SELECT id FROM hub_identity').get())database.db.prepare('INSERT INTO hub_identity VALUES (?)').run(randomUUID());const instance=database.db.prepare('SELECT id FROM hub_identity').get().id;
+  const adminFile=resolve(dataDir,'admin.secret');let adminToken;try{if(secureFiles)await secureFiles.upgrade(adminFile,b=>{if(!/^[0-9a-f]{64}$/.test(b.toString().trim()))throw new Error('Credencial administrativa inválida.');});adminToken=(secureFiles?await secureFiles.read(adminFile):await readFile(adminFile)).toString().trim();}catch(e){if(e.code!=='ENOENT')throw e;adminToken=secret();if(secureFiles)await secureFiles.write(adminFile,adminToken);else await writeFile(adminFile,adminToken,{mode:0o600});}
   const events=new EventEmitter();events.setMaxListeners(30);let stopping=false,origin,queue=Promise.resolve();const pending=new Map();
   const signal=()=>events.emit('change');
   const reconcile=()=>{const changed=database.reconcilePresence();if(changed)signal();};
@@ -96,7 +97,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       if(!allowed.has(req.headers.host))throw new AppError('Host não permitido.',403);
       if(req.headers.origin && ![origin,advertisedOrigin].includes(req.headers.origin))throw new AppError('Origem não permitida.',403);
       const url=new URL(req.url,origin);const token=(req.headers.authorization??'').replace(/^Bearer /,'');
-      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.7.0',scope:'central-reference'});
+      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.8.0',scope:'central-reference',instance});
       if(req.method==='POST'&&url.pathname==='/team/v1/join'){
         const key=req.socket.remoteAddress;const bucket=rate.get(key)??{start:clock(),n:0};if(clock()-bucket.start>60000){bucket.n=0;bucket.start=clock();}bucket.n++;rate.set(key,bucket);if(bucket.n>20)throw new AppError('Muitas tentativas. Aguarde um minuto.',429);
         const input=await body(req);const joined=database.join(input.invite,input.name);signal();return send(res,201,joined);
@@ -149,5 +150,5 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
   for(const task of database.db.prepare("SELECT id FROM tasks WHERE status='queued' AND kind IN ('general','private-coordinator')").all())void centralTask(task.id);
   const maintenance=setInterval(reconcile,maintenanceMs);maintenance.unref();
   let closing;
-  return{origin,adminToken,database,studio,coordinator:runtime,notify:signal,setAdvertisedOrigin(value){value=teamOrigin(value);if(!value.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');advertisedOrigin=value;},close(){return closing??= (async()=>{stopping=true;clearInterval(maintenance);const closed=new Promise(resolve=>server.close(resolve));signal();await runtime.close();await coordinatorMcp.close();await queue.catch(()=>{});await studio.stop();await closed;database.close();})();}};
+  return{origin,instance,adminToken,database,studio,coordinator:runtime,notify:signal,pause(){stopping=true;signal();},resume(){stopping=false;},setAdvertisedOrigin(value){value=teamOrigin(value);if(!value.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');advertisedOrigin=value;},close(){return closing??= (async()=>{stopping=true;clearInterval(maintenance);const closed=new Promise(resolve=>server.close(resolve));signal();await runtime.close();await coordinatorMcp.close();await queue.catch(()=>{});await studio.stop();await closed;database.close();})();}};
 }

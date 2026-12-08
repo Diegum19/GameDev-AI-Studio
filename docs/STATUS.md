@@ -1,3 +1,25 @@
+# Continuidade — prévia 0.8
+
+## Jogos, proteção dos dados e conexão guiada
+
+Espaços de jogos separados no desktop, com índices/chaves, bancos, conversas, sessões, reservas, equipes e backups próprios. Trocar exige ociosidade, encerra o backend anterior e renova tokens; referência Studio/escrita não é retomada automaticamente. Falha de abertura/índice recupera o jogo anterior. Nome e diretório legados preservados. Associação persistida a lugar publicado recusa outro lugar no mesmo espaço.
+
+Dados do aplicativo criptografados em disco: SQLite em memória, lotes AES-GCM comprimidos com encadeamento, fsync, transações, checkpoint e lock do sistema. Migração conserva schema, rowids, índices, sequências e incidentes; exemplares antigos também são protegidos. Falha de armazenamento bloqueia o backend, corrupção de lote completo impede abertura e cauda não confirmada é descartada. Teste com queda de processo real conservou despacho confirmado e descartou transação aberta. Chaves por jogo usam safeStorage/DPAPI; credenciais nativas do Codex não foram copiadas. Resultados/sessões auxiliares, cofre e índice também são protegidos. Cópia exportada do lugar é arquivo normal; DPAPI não protege contra programas no mesmo usuário nem substitui recuperação portátil.
+
+Assistente de instalação/login/rede implementado: diagnóstico, login oficial de dispositivo sem copiar senha/token, ajuda MCP, login Tailscale e compartilhamento HTTPS privado do hub em foreground. Configuração Serve existente é preservada. Verificação HTTPS inclui identidade da central e é identificada como local; não comprova acesso do PC do amigo. Não houve autenticação nem alteração real de encaminhamento Tailscale nesta etapa; comandos de rede foram simulados nos testes.
+
+Editor: busca, linhas/caracteres, rascunhos criptografados com revisão otimista, recuperação com alerta de base diferente e indícios textuais de dependências. Recursos/contratos protegidos exigem confirmação humana adicional atual. Mudança da política ou caminho invalida revisão; caminho é conferido dentro do CAS nativo. Análise textual e regras por caminho/sessão não comprovam dependências semânticas nem identidade entre sessões. Criar/excluir scripts, editar objetos e escrita publicada/Team Create continuam pendentes/bloqueados.
+
+122 testes convencionais aprovados. Electron/DPAPI reais comprovaram troca de jogos, ausência de dados privados no outro espaço, rascunho, revisão adicional e larguras 720/1000/1440 nos temas claro/escuro. Codex oficial real completou desenvolvedora → coordenadora → desenvolvedora com journal criptografado e retorno privado/correlação. Prova em Studio real e cofre/bancos criptografados usou três processos com IAs simuladas, atraso de 40 ms e perda da resposta: restauração não duplicou, duas propostas antigas foram recusadas, cópia conferiu byte a byte e fixture voltou ao estado inicial. Não valida PCs dos amigos ou Team Create independente.
+
+Executável empacotado abriu e reiniciou cópia isolada do perfil de teste 0.7: nome/identidade, mensagem privada/correlação, dois relatórios e backup XML nativo de 67.989 bytes preservados; repetição manteve um backup/uma cópia, com dados protegidos em disco. Login ChatGPT existente e inventários 6/2/2 reais conferidos, escrita cloud desabilitada. Sem instalar no perfil real. Evidências privadas: .local/08-migration-proof.json, setup-ui-proof.json, app-proof-encrypted.json, recovery-real-proof.json e 08-tests-final.log.
+
+Instalador inclui somente o executável oficial Codex 0.172.0 não modificado e avisos, com pacote npm conferido por SHA-512 e executável conferido por SHA-256 ao abrir. Recursos opcionais de voz não são distribuídos. Ícone próprio gerado a partir de SVG e metadados Windows incluídos. Assinatura de distribuição/atualização automática ainda pendentes; atualização manual conserva o perfil. Instalador NSIS 0.8.0 gerado com 287.348.904 bytes, sem instalar no perfil real. SHA-256: `341971C03740E2805AD0594391721C948348F53E467762672080B8B06E8DA474`. Os 46 arquivos de runtime/interface/manifesto do ASAR correspondem ao código nos campos relevantes; três arquivos do runtime oficial e o ícone externo conferiram por SHA-256. Metadados Windows identificam GameDev AI Studio 0.8.0. O payload ZIP interno passou no teste de integridade; a ferramenta identifica bytes adicionais esperados do invólucro NSIS. O instalador completo não foi executado sobre o perfil real.
+
+[Guia, arquitetura e limites](SETUP_SECURITY.md) · [Critérios para ficar pronto](READINESS.md). Não é versão completa: além do teste com o amigo, faltam identidade persistente/replicação, reconciliação definitiva, objetos, análise semântica e recuperação portátil. Gemini/Claude/Antigravity não foram integrados; Diego fez uma pergunta sobre possibilidade futura. Nenhum jogo real foi alterado.
+
+---
+
 # Continuidade — prévia 0.7
 
 ## Backup do arquivo completo e restauração protegida

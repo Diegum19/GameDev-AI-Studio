@@ -1,6 +1,6 @@
 {
   "name": "gamedev-ai-studio",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Colaboração para desenvolver jogos com Codex",
   "private": true,
   "type": "module",
@@ -24,7 +24,10 @@
     "test:recovery": "node scripts/prove-recovery.mjs",
     "test:recovery:studio": "node scripts/prove-recovery.mjs --real",
     "test:recovery:ui": "electron scripts/prove-recovery-ui.cjs",
-    "dist:win": "electron-builder --win nsis --x64"
+    "dist:win": "node scripts/prepare-runtime.mjs && electron scripts/prepare-icon.cjs && electron-builder --win nsis --x64",
+    "prepare:runtime": "node scripts/prepare-runtime.mjs",
+    "test:setup:ui": "electron scripts/prove-setup-ui.cjs",
+    "prepare:icon": "electron scripts/prepare-icon.cjs"
   },
   "engines": {
     "node": ">=24.13"
@@ -52,13 +55,32 @@
     "afterPack": "scripts/after-pack.cjs",
     "win": {
       "target": "nsis",
-      "signAndEditExecutable": false
+      "signExecutable": false,
+      "icon": ".local/app-icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
-    }
+      "createDesktopShortcut": true,
+      "useZip": true,
+      "differentialPackage": false
+    },
+    "extraResources": [
+      {
+        "from": ".local/codex-runtime",
+        "to": "codex-runtime",
+        "filter": [
+          "vendor/x86_64-pc-windows-msvc/bin/codex.exe",
+          "runtime-manifest.json",
+          "LICENSE.txt",
+          "NOTICE.txt"
+        ]
+      },
+      {
+        "from": ".local/app-icon.png",
+        "to": "app-icon.png"
+      }
+    ]
   },
   "dependencies": {
     "diff": "9.0.0"

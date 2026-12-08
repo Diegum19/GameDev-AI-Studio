@@ -42,7 +42,7 @@ export class CodexClient extends EventEmitter {
     this.child.on('error',e=>this.#fail(new Error(`Não foi possível iniciar Codex: ${e.message}`)));
     this.child.on('exit',()=>{this.#fail(new Error('O processo Codex foi encerrado.'));this.starting=null;});
     createInterface({input:this.child.stdout}).on('line',line=>this.#message(line));
-    const init=await this.request('initialize',{clientInfo:{name:'gamedev_ai_studio',title:'GameDev AI Studio',version:'0.7.0'},capabilities:{experimentalApi:false}});
+    const init=await this.request('initialize',{clientInfo:{name:'gamedev_ai_studio',title:'GameDev AI Studio',version:'0.8.0'},capabilities:{experimentalApi:false}});
     this.notify('initialized',{});
     const inventory=await this.request('mcpServerStatus/list',{});
     this.inventorySummary=(inventory.data??[]).map(s=>({name:s.name,toolCount:Object.keys(s.tools??{}).length,status:s.runtimeStatus,plugin:!!s.pluginId}));

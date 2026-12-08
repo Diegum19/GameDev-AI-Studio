@@ -2,7 +2,16 @@
 
 Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas. Base: Codex App Server oficial, interface própria em português e coordenação persistente.
 
-## Prévia 0.7
+## Prévia 0.8
+
+- Espaços de jogos isolados no desktop: bancos, conversas, sessões, equipes, backups, chaves e tokens separados. Trocar encerra o backend anterior e exige selecionar o Studio novamente. A associação de um lugar publicado bloqueia outro lugar no mesmo espaço.
+- Dados do aplicativo criptografados em disco: SQLite funciona em memória, com journal AES-GCM durável, transações, lock do sistema e checkpoint. Migração conserva identidade, rowids e bloqueios incertos; os exemplares antigos também são protegidos. Cada jogo tem chave protegida pelo Windows. Credenciais nativas do Codex continuam com o Codex.
+- Assistente **Começar e conectar**: diagnóstico, login oficial com código do dispositivo, ajuda MCP, login Tailscale e compartilhamento privado somente do hub. Encaminhamentos existentes são preservados; teste HTTPS local não é validação do PC do amigo.
+- Codex CLI oficial 0.172.0 incluído, sem modificar o executável. Pacote conferido por SHA-512 e executável por SHA-256; sem voz, shell auxiliar ou recursos opcionais redistribuídos.
+- Editor com busca, contagem de linhas, rascunhos recuperáveis com revisão otimista, indícios textuais de dependências e proteção adicional de recursos/contratos. Aplicar recurso protegido exige outra revisão humana atual. Não comprova compatibilidade semântica.
+- Janela mínima de 720 px, temas e páginas novas de jogos/conexão. [Guia e limites](docs/SETUP_SECURITY.md). [Critérios que ainda faltam](docs/READINESS.md).
+
+### Recuperação existente desde a 0.7
 
 - Backups completos de arquivos de lugar .rbxl/.rbxlx: importação humana, hash, cópias imutáveis e restauração como novo arquivo, preservando o original. O arquivo precisa estar salvo; dados de jogadores, outros lugares e arquivos externos referenciados têm escopo separado.
 - Histórico e restauração revisada de ModuleScripts existentes, com identidade da sessão, diff, reserva, CAS e nova auditoria. Restaurar uma fonte antiga não revalida propostas preparadas antes dela. Team Create/publicados continuam somente leitura.
@@ -24,13 +33,13 @@ Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construír
 - Só o humano da central seleciona o Studio e aplica propostas. Escrita limitada a ModuleScript local de teste, sem escrita distribuída/Team Create.
 - Laboratório Team Create: diagnóstico somente leitura e 12 cenários de conflitos simulados, com rótulos separados e relatórios persistentes. No laboratório cloud real, fontes e GUIDs sobreviveram à transição de sessão; Drafts/UniqueId ficaram desconhecidos por restrição do MCP. Escrita cloud continua bloqueada. [Evidências e critérios](docs/TEAM_CREATE_VALIDATION.md).
 
-O fluxo passou com três executores em processos separados, quatro papéis Codex reais e um Studio local real. Três desenvolvedoras propuseram sobre a mesma fonte; a aplicação representada pelo teste aceitou uma proposta e recusou as duas obsoletas. Isso não valida três máquinas físicas, contas dos amigos ou Team Create. Conexões remotas exigem HTTPS privado; Tailscale local está sem login. Criação/exclusão de scripts, objetos e backup integral continuam pendentes.
+O fluxo passou com três executores em processos separados, quatro papéis Codex reais e um Studio local real. Três desenvolvedoras propuseram sobre a mesma fonte; a aplicação representada pelo teste aceitou uma proposta e recusou as duas obsoletas. Isso não valida três máquinas físicas, contas dos amigos ou Team Create. Conexões remotas exigem HTTPS privado; Tailscale local está sem login. Criação/exclusão de scripts e operações de objetos continuam pendentes. O backup integral do arquivo salvo já está disponível.
 
 ## Abrir
 
-Instalador: dist/GameDev AI Studio Setup 0.7.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex ainda não está incluído no instalador.
+Instalador: dist/GameDev AI Studio Setup 0.8.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex acompanha este instalador e usa o login nativo individual.
 
-Para colaboração, abra **Equipe e conexão**. Um PC cria a central; os outros entram com endereço HTTPS privado e convite individual. Mantenha o aplicativo aberto na central. O assistente não configura a rede automaticamente nesta versão. [Conexão e evidências](docs/TEAM_NETWORK.md).
+Para colaboração, abra **Equipe e conexão**. Um PC cria a central; os outros entram com endereço HTTPS privado e convite individual. Mantenha o aplicativo aberto na central. Use **Começar e conectar** para preparar a conta e compartilhar somente o hub por Tailscale Serve privado. Login e acesso da rede exigem a conta do próprio usuário. [Conexão e evidências](docs/TEAM_NETWORK.md).
 
 Na central, abra **Recursos e reservas**, selecione o Studio para compartilhar com a equipe e peça uma tarefa à desenvolvedora. Ela consulta a coordenadora, lê o código e pode propor. Revise autoria, motivo, diff e versões antes de aprovar. Só habilite alterações em lugar local de teste. Os amigos acompanham a mesma referência e não aplicam no Studio próprio. [Integração das quatro IAs](docs/TEAM_ROBLOX.md).
 

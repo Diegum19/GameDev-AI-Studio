@@ -7,13 +7,13 @@ import {required,AppError} from '../errors.mjs';
 export class TeamController{
   constructor({dataDir,publish=()=>{},runtimeFactory,coordinator,studioGateway}={}){this.dataDir=resolve(dataDir,'team');this.file=resolve(this.dataDir,'connection.json');this.publish=publish;this.runtimeFactory=runtimeFactory;this.coordinator=coordinator;this.studioGateway=studioGateway;this.config=null;this.status='disabled';this.hub=null;this.worker=null;this.client=null;this.stopping=false;}
   get enabled(){return !!this.config;}
-  async persist(){await mkdir(this.dataDir,{recursive:true});await writeFile(this.file+'.tmp',JSON.stringify(this.config),{mode:0o600});await rename(this.file+'.tmp',this.file);}
-  async restore(){try{this.config=JSON.parse(await readFile(this.file,'utf8'));await this.open();}catch(e){if(e.code==='ENOENT'&&!this.config)return;this.config??={mode:'recovery'};this.status='offline';this.lastError=e.message;this.publish('state',{});}}
+  async persist(){await mkdir(this.dataDir,{recursive:true});if(this.secureFiles)return this.secureFiles.write(this.file,JSON.stringify(this.config));await writeFile(this.file+'.tmp',JSON.stringify(this.config),{mode:0o600});await rename(this.file+'.tmp',this.file);}
+  async restore(){try{if(this.secureFiles)await this.secureFiles.upgrade(this.file,b=>JSON.parse(b));this.config=JSON.parse(this.secureFiles?await this.secureFiles.read(this.file):await readFile(this.file,'utf8'));await this.open();}catch(e){if(e.code==='ENOENT'&&!this.config)return;this.config??={mode:'recovery'};this.status='offline';this.lastError=e.message;this.publish('state',{});}}
   async host({name='Diego',port=18790,advertisedOrigin}={}){
     if(this.enabled)throw new AppError('Este aplicativo já tem uma equipe configurada.',409);
     if(!Number.isSafeInteger(port)||port<0||port>65535)throw new AppError('Porta inválida.');
     if(advertisedOrigin){advertisedOrigin=teamOrigin(advertisedOrigin);if(!advertisedOrigin.startsWith('https:'))throw new AppError('O endereço para outros computadores precisa ser HTTPS.');}
-    this.hub=await startTeamHub({dataDir:resolve(this.dataDir,'central'),port,advertisedOrigin,coordinator:this.coordinator,studioGateway:this.studioGateway});
+    this.hub=await startTeamHub({dataDir:resolve(this.dataDir,'central'),port,advertisedOrigin,coordinator:this.coordinator,studioGateway:this.studioGateway,secureFiles:this.secureFiles});
     try{
       if(this.hub.database.roster().length)throw new AppError('Já existe uma central neste perfil, mas a conexão não foi recuperada. Preserve os dados para recuperar o acesso.',409);
       const credentials=this.hub.database.transaction(()=>this.hub.database.addMember(required(name,'Seu nome',80)));
@@ -27,14 +27,14 @@ export class TeamController{
   }
   async open(){
     if(!['host','developer'].includes(this.config?.mode))throw new AppError('Conexão de equipe não recuperada. Preserve os dados deste perfil.',409);
-    if(this.config.mode==='host'&&!this.hub)this.hub=await startTeamHub({dataDir:resolve(this.dataDir,'central'),port:this.config.port,advertisedOrigin:this.config.advertisedOrigin,coordinator:this.coordinator,studioGateway:this.studioGateway});
+    if(this.config.mode==='host'&&!this.hub)this.hub=await startTeamHub({dataDir:resolve(this.dataDir,'central'),port:this.config.port,advertisedOrigin:this.config.advertisedOrigin,coordinator:this.coordinator,studioGateway:this.studioGateway,secureFiles:this.secureFiles});
     await this.openWorker();
   }
   async openWorker(){
     if(this.worker?.status==='online')return;
     this.eventsAbort?.abort();await this.worker?.close();await this.eventsPromise;
     this.client=new TeamClient({origin:this.config.origin,...this.config.credentials});
-    this.worker=await startTeamWorker({origin:this.config.origin,credentials:this.config.credentials,name:this.config.name,dataDir:resolve(this.dataDir,'executor'),runtimeFactory:this.runtimeFactory,onStatus:status=>{this.status=status;this.publish('state',{});}});
+    this.worker=await startTeamWorker({origin:this.config.origin,credentials:this.config.credentials,name:this.config.name,dataDir:resolve(this.dataDir,'executor'),runtimeFactory:this.runtimeFactory,secureFiles:this.secureFiles,onStatus:status=>{this.status=status;this.publish('state',{});}});
     this.eventsAbort=new AbortController();this.eventsPromise=this.watch();this.status='online';this.lastError=null;this.publish('state',{});
   }
   async watch(){
@@ -61,7 +61,7 @@ export class TeamController{
   async decision(text){return this.client.request('/decisions',{body:{text}});}
   hostStudio(){if(this.config?.mode!=='host'||!this.hub)throw new AppError('Somente o humano da central controla o Studio de referência e aplica alterações.',403);return this.hub.studio;}
   selectStudio(studio,options){return this.hostStudio().select(studio,options);}
-  applyStudio(id){return this.hostStudio().apply(id);}
+  applyStudio(id,approval){return this.hostStudio().apply(id,approval);}
   inspectStudio(id){return this.hostStudio().inspect(id);}
   studioQuery(action,params={}){if(!this.client)throw new AppError('Central indisponível.',503);return this.client.request('/studio/'+action+(Object.keys(params).length?'?'+new URLSearchParams(params):''));}
   async close(){this.stopping=true;this.eventsAbort?.abort();await this.worker?.close();await this.eventsPromise;await this.hub?.close();}

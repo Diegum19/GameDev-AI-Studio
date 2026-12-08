@@ -5,14 +5,16 @@ import {sourceDiff} from './diff.mjs';
 export const sourceHash=source=>createHash('sha256').update(source,'utf8').digest('hex');
 const same=(a,b)=>a.studio===b.studio && a.dataModel===b.dataModel&&(!a.nonce||!b.nonce||a.nonce===b.nonce);
 export class RobloxGateway{
-  constructor(store,{bridge=new RobloxBridge(),publish=()=>{}}={}){this.store=store;this.bridge=bridge;this.publish=publish;this.selection=null;this.nonce=randomUUID();}
+  constructor(store,{bridge=new RobloxBridge(),publish=()=>{}}={}){this.store=store;this.bridge=bridge;this.publish=publish;this.selection=null;this.nonce=randomUUID();store.db.exec('CREATE TABLE IF NOT EXISTS studio_binding(id INTEGER PRIMARY KEY CHECK(id=1),place INTEGER NOT NULL,universe INTEGER NOT NULL)');}
   async list(){return this.bridge.list();}
   async select(studio,{testWrites=false}={}){
     required(studio,'Studio');
     const found=(await this.list()).find(s=>s.id===studio);
     if(!found || found.mode!=='Edit')throw new AppError('Selecione um Studio em modo de edição.',409);
     const catalog=await this.bridge.catalog(studio);
+    const binding=this.store.db.prepare('SELECT * FROM studio_binding WHERE id=1').get();if(binding&&(catalog.placeId!==binding.place||catalog.universeId!==binding.universe))throw new AppError('Este espaço está associado a outro lugar publicado. Abra o espaço correto em Seus jogos.',409);
     if(testWrites && (found.persistedToCloud!==false || catalog.placeId!==0 || catalog.universeId!==0))throw new AppError('Escrita de teste permitida somente em um lugar local não publicado.',403);
+    if(!binding&&catalog.placeId>0&&catalog.universeId>0)this.store.db.prepare('INSERT INTO studio_binding VALUES (1,?,?)').run(catalog.placeId,catalog.universeId);
     this.nonce=randomUUID();this.selection={studio,dataModel:required(catalog.dataModel,'DataModel'),testWrites:!!testWrites,nonce:this.nonce,name:found.name};
     this.publish('state',{});return {selection:this.publicSelection(),catalog};
   }
@@ -57,9 +59,9 @@ export class RobloxGateway{
       this.publish('state',{});return this.detail(requestId);
     });
   }
-  detail(id){const op=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(id);if(!op)throw new AppError('Proposta não encontrada.',404);const metadata=JSON.parse(op.metadata);delete metadata.nonce;return {...op,metadata,diff:sourceDiff(op.before_source,op.after_source)};}
+  detail(id){const op=this.store.db.prepare('SELECT * FROM write_operations WHERE id=?').get(id);if(!op)throw new AppError('Proposta não encontrada.',404);const metadata=JSON.parse(op.metadata);delete metadata.nonce;const operation={...op,metadata};return {...operation,...(this.editor?{protection:this.editor.review(operation)}:{}),diff:sourceDiff(op.before_source,op.after_source)};}
   operations(){return this.store.db.prepare('SELECT id,status,resource,error,created FROM write_operations ORDER BY created DESC LIMIT 100').all();}
-  async apply(id,validate=()=>{}){
+  async apply(id,validate=()=>{},approval){
     validate();
     const selection=this.requireSelection();
     if(!selection.testWrites)throw new AppError('A escrita de teste não foi habilitada pelo humano.',403);
@@ -67,18 +69,19 @@ export class RobloxGateway{
     if(!operation)throw new AppError('Proposta não encontrada.',404);
     if(operation.status==='committed')return this.detail(id); // repetição não executa outra escrita
     if(operation.status!=='prepared')throw new AppError('Proposta já processada ou pendente de reconciliação.',409);
-    const meta=JSON.parse(operation.metadata);
+    const meta=JSON.parse(operation.metadata);const checkProtection=()=>this.editor?.assertApproval({...operation,metadata:meta},approval);checkProtection();
     if(meta.nonce!==this.nonce || !same(meta,selection))throw new AppError('A sessão mudou. Releia e crie uma proposta nova.',409);
     const studios=await this.list();const selected=studios.find(s=>s.id===meta.studio);
     if(selected?.mode!=='Edit' || selected.persistedToCloud!==false)throw new AppError('Ambiente de teste não está mais disponível.',409);
     const current=await this.read(meta.id);
-    validate();
+    if(current.path!==meta.path)throw new AppError('O caminho mudou. Releia e revise uma proposta nova.',409);
+    validate();checkProtection();
     if(current.hash!==operation.before_hash)throw new AppError('Versão obsoleta: o script foi alterado depois da proposta.',409);
     const assertVersion=()=>{if(meta.baseVersion!==(this.store.latest('initial',operation.resource)?.id??0))throw new AppError('Versão obsoleta: o histórico avançou depois da proposta. Releia e revise novamente.',409);};assertVersion();
     if(!this.selection || !same(meta,this.selection) || !this.selection.testWrites)throw new AppError('Permissão de teste ou seleção alterada.',409);
     const lease=this.store.reserve({project:'initial',resource:operation.resource,owner:operation.owner,task:id,ttl:60000});
     try{this.store.transaction(()=>{
-      this.store.validateLease(lease);this.store.assertNoWrite('initial',operation.resource);assertVersion();
+      checkProtection();this.store.validateLease(lease);this.store.assertNoWrite('initial',operation.resource);assertVersion();
       const changed=this.store.db.prepare("UPDATE write_operations SET status='applying',generation=? WHERE id=? AND status='prepared'").run(lease.generation,id);
       if(changed.changes!==1)throw new AppError('Outra execução já processou esta proposta.',409);
       // O snapshot anterior já está durável antes de enviar qualquer comando ao Studio.
@@ -86,7 +89,7 @@ export class RobloxGateway{
     });}catch(e){try{this.store.release(lease);}catch{}throw e;}
     this.publish('state',{});
     try{
-      const result=await this.bridge.compareAndSwap(meta.studio,{id:meta.id,dataModel:meta.dataModel,before:operation.before_source,after:operation.after_source,expires:lease.expires});
+      const result=await this.bridge.compareAndSwap(meta.studio,{id:meta.id,dataModel:meta.dataModel,before:operation.before_source,after:operation.after_source,path:meta.path,expires:lease.expires});
       if(result.status==='rejected'){
         this.store.transaction(()=>{
           this.store.db.prepare("UPDATE write_operations SET status='rejected',error=? WHERE id=?").run(result.reason??'Escrita recusada pelo Studio.',id);

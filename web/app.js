@@ -1,3 +1,5 @@
+import {createSetupUI} from './setup.js';
+import {createEditorUI} from './editor.js';
 import {createTeamUI} from './team.js';
 import {createCollaborationUI} from './collaboration.js';
 import {createDashboard} from './dashboard.js';
@@ -11,7 +13,7 @@ let selectedScript=null,reviewedOperation=null;
 if(localStorage.getItem('gamedev-theme')==='light')document.body.classList.add('light');
 function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,7000);}
 async function api(path,body){const response=await fetch(`/api/${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const value=await response.json();if(!response.ok)throw new Error(value.error);return value;}
-function showView(name){view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={overview:'Painel do projeto',chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento',team:'Equipe e conexão',recovery:'Backups e versões'}[name];if(name==='resources'&&['local','host'].includes(state?.team?.mode??'local'))collaborationUI.load();if(name==='recovery')recoveryUI.load();}
+function showView(name){window.scrollTo(0,0);view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active-view',el.id===`${name}-view`));document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));$('#breadcrumb').textContent={overview:'Painel do projeto',chat:'Conversas',memory:'Memória do projeto',resources:'Recursos e reservas',progress:'Desenvolvimento',team:'Equipe e conexão',recovery:'Backups e versões',setup:'Começar e conectar',projects:'Seus jogos'}[name];if(name==='resources'&&['local','host'].includes(state?.team?.mode??'local'))collaborationUI.load();if(name==='recovery')recoveryUI.load();if(name==='setup')setupUI.load();if(name==='projects')setupUI.projects().catch(e=>notice(e.message));}
 document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>showView(button.dataset.view));
 document.querySelectorAll('[data-conversation]').forEach(button=>button.onclick=()=>{conversation=button.dataset.conversation;showView('chat');renderConversation().catch(e=>notice(e.message));});
 $('#open-memory').onclick=()=>showView('memory');
@@ -65,6 +67,8 @@ async function events(){
 const teamUI=createTeamUI({api,refresh,notice,element});
 const collaborationUI=createCollaborationUI({api,element,notice,scriptId:()=>selectedScript?.id});
 const dashboard=createDashboard({element,go:(action,id)=>{if(action==='conversation'){conversation=id;showView('chat');renderConversation().catch(e=>notice(e.message));}else if(action==='operation'){showView('resources');openOperation(id).catch(e=>notice(e.message));}}});
+const setupUI=createSetupUI({element,notice,showView});
+const editorUI=createEditorUI({api,element,notice,selectedScript:()=>selectedScript});
 const recoveryUI=createRecoveryUI({api,element,notice,openOperation,selectedScript:()=>selectedScript,upload:async(file,id)=>{const response=await fetch('/api/backups/import?'+new URLSearchParams({id,name:file.name}),{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/octet-stream'},body:file});const data=await response.json();if(!response.ok)throw new Error(data.error);return data;},download:async(id,format)=>{const response=await fetch('/api/backups/download?id='+encodeURIComponent(id),{headers:{Authorization:`Bearer ${token}`}});if(!response.ok)throw new Error((await response.json()).error);const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download=`GameDev-restored-${id}-${Date.now()}.${format}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}});
 refresh().then(events).catch(e=>notice(e.message));
 
@@ -85,7 +89,7 @@ function renderRobloxState(){
 async function loadCatalog(){
   const result=await api('roblox/catalog');const target=$('#catalog');target.replaceChildren();
   if(!result.items.length)target.append(element('p','description','Este lugar ainda não contém scripts. A prévia consulta scripts existentes.'));
-  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}&shareId=${encodeURIComponent(result.shareId??'')}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';await recoveryUI.history(selectedScript);const teamMode=state.team?.mode!=='local';$('#script-source').readOnly=teamMode;$('#script-reason').disabled=teamMode;$('#script-form button').hidden=teamMode;$('#script-form button').disabled=teamMode||selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
+  for(const item of result.items){const button=element('button','script-row');button.type='button';button.append(element('strong','',item.name),element('small','',`${item.className} · ${item.path}`));button.onclick=async()=>{try{selectedScript=await api(`roblox/read?id=${encodeURIComponent(item.id)}&shareId=${encodeURIComponent(result.shareId??'')}`);$('#script-form').hidden=false;$('#script-name').textContent=selectedScript.path;$('#script-hash').textContent=`Versão lida: ${selectedScript.hash}`;$('#script-source').value=selectedScript.source;$('#script-reason').value='';await recoveryUI.history(selectedScript);if(state.team?.mode!=='developer')await editorUI.load();const teamMode=state.team?.mode!=='local';$('#script-source').readOnly=teamMode;$('#script-reason').disabled=teamMode;$('#script-form button[type=submit]').hidden=teamMode;$('#save-draft').disabled=teamMode;$('#reset-source').disabled=teamMode;$('#script-form button[type=submit]').disabled=teamMode||selectedScript.className!=='ModuleScript';}catch(e){notice(e.message);}};target.append(button);}
   if(result.truncated)target.append(element('p','description','Catálogo limitado a 200 scripts nesta prévia.'));
 }
 $('#list-studios').onclick=async()=>{
@@ -96,7 +100,7 @@ $('#list-studios').onclick=async()=>{
 };
 $('#test-writes').onchange=async()=>{if(!state.roblox?.selection)return;try{await api('roblox/select',{studio:state.roblox.selection.studio,testWrites:$('#test-writes').checked});await refresh();}catch(e){$('#test-writes').checked=false;notice(e.message);}};
 $('#refresh-catalog').onclick=()=>loadCatalog().catch(e=>notice(e.message));
-$('#script-form').onsubmit=async event=>{event.preventDefault();if(!selectedScript)return;const button=$('#script-form button');button.disabled=true;try{const op=await api('roblox/propose',{id:selectedScript.id,expectedHash:selectedScript.hash,source:$('#script-source').value,task:$('#script-reason').value,requestId:crypto.randomUUID()});await refresh();await openOperation(op.id);}catch(e){notice(e.message);}finally{button.disabled=false;}};
+$('#script-form').onsubmit=async event=>{event.preventDefault();if(!selectedScript)return;const button=$('#script-form button[type=submit]');button.disabled=true;try{const op=await api('roblox/propose',{id:selectedScript.id,expectedHash:selectedScript.hash,source:$('#script-source').value,task:$('#script-reason').value,requestId:crypto.randomUUID()});await refresh();await openOperation(op.id);}catch(e){notice(e.message);}finally{button.disabled=false;}};
 async function openOperation(id){
   const op=await api(`roblox/operation?id=${encodeURIComponent(id)}`);reviewedOperation=op;$('#operation-review').hidden=false;
   $('#review-name').textContent=op.metadata.path;$('#review-reason').textContent=op.metadata.task;
@@ -108,14 +112,16 @@ async function openOperation(id){
   if(!op.diff.available)diff.append(element('p','description',op.diff.reason));
   let shown=0;for(const part of op.diff.parts){for(const line of part.text.match(/[^\n]*\n|[^\n]+$/g)??[]){if(++shown>1500)break;diff.append(element('div',`diff-line ${part.type}`,`${part.type==='added'?'+':part.type==='removed'?'−':' '} ${line.replace(/\n$/,'')}`));}}
   if(shown>1500)diff.append(element('p','description','Prévia limitada a 1500 linhas. As versões completas estão abaixo.'));
+  $('#protection-review').hidden=!op.protection?.protected;$('#approve-protection').checked=false;$('#protection-review-text').textContent=op.protection?.protected?`Recurso protegido. ${op.protection.rules.map(r=>r.reason).join(' · ')}${op.protection.missing.length?' · Símbolos ausentes na proposta: '+op.protection.missing.join(', '):''}. ${op.protection.note}`:'';
   $('#approve-review').checked=false;$('#apply-operation').disabled=true;
   $('#approve-review').disabled=op.status!=='prepared'||!state.capabilities.studioWrite||(state.team?.mode!=='local'&&(op.metadata.team?.shareId??op.metadata.restore?.shareId)!==state.roblox?.selection?.shareId);
-  $('#inspect-operation').hidden=!['applying','uncertain'].includes(op.status)||(state.team?.mode!=='local'&&state.team.mode!=='host');
+  $('#inspect-operation').hidden=!['applying','uncertain'].includes(op.status)||(state.team?.mode!=='local'&&state.team.mode!=='host');$('#operation-review').scrollIntoView({block:'start'});
 }
-$('#approve-review').onchange=()=>{$('#apply-operation').disabled=!$('#approve-review').checked;};
+$('#approve-review').onchange=()=>{$('#apply-operation').disabled=!$('#approve-review').checked||!!reviewedOperation?.protection?.protected&&!$('#approve-protection').checked;};
+$('#approve-protection').onchange=()=>$('#approve-review').onchange();
 $('#apply-operation').onclick=async()=>{
   if(!reviewedOperation||!$('#approve-review').checked)return;const id=reviewedOperation.id;$('#apply-operation').disabled=true;
-  try{await api('roblox/apply',{id});notice('Alteração aplicada e relida no Studio. Snapshots guardados.');selectedScript=null;$('#script-form').hidden=true;$('#script-history').hidden=true;}
+  try{await api('roblox/apply',{id,...(reviewedOperation.protection?.protected&&$('#approve-protection').checked?{approval:{protectionToken:reviewedOperation.protection.token}}:{})});notice('Alteração aplicada e relida no Studio. Snapshots guardados.');selectedScript=null;$('#script-form').hidden=true;$('#script-history').hidden=true;}
   catch(e){notice(e.message);}finally{await refresh();await openOperation(id);}
 };
 $('#inspect-operation').onclick=async()=>{try{const r=await api('roblox/inspect-uncertain',{id:reviewedOperation.id});notice(`${r.observation==='after'?'Fonte proposta encontrada':r.observation==='before'?'Fonte anterior encontrada':'Fonte divergente'}. ${r.note}`);}catch(e){notice(e.message);}};

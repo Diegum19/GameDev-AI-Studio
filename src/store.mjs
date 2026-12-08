@@ -1,11 +1,12 @@
+import {SecureDatabase} from './secure-database.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash } from 'node:crypto';
 import { AppError, required } from './errors.mjs';
 
 export class Store {
-  constructor(path, { clock = Date.now } = {}) {
+  constructor(path, { clock = Date.now,secureFiles } = {}) {
     this.clock = clock;
-    this.db = new DatabaseSync(path);
+    this.db = secureFiles?new SecureDatabase(path,secureFiles):new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), name TEXT NOT NULL, kind TEXT NOT NULL, owner TEXT NOT NULL);

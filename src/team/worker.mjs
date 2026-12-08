@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {secret,digest} from './database.mjs';
 import {TeamClient} from './client.mjs';
@@ -14,7 +14,7 @@ export const TEAM_TOOLS=[
   {name:'team_status',description:'Consulte disponibilidade e atividade das colegas (ociosa, trabalhando, ajudando ou offline) e decisões compartilhadas, sem conteúdo dos chats privados.',inputSchema:{type:'object',properties:{},additionalProperties:false}}
 ].map(t=>({...t,annotations:{readOnlyHint:t.name==='team_status',destructiveHint:false,openWorldHint:t.name!=='team_status',idempotentHint:true}}));
 
-export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFactory,onStatus=()=>{}}={}){
+export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFactory,secureFiles,onStatus=()=>{}}={}){
   await mkdir(dataDir,{recursive:true});const boot=randomUUID();const abort=new AbortController();const client=new TeamClient({origin,...credentials,boot,signal:abort.signal});const localToken=secret(),helperToken=secret();let runtime,mainTask=null,helpTask=null,closing=false,status='connecting',loopPromise;
   const tasks=new Set();let delay=500,lastError=null;
   const setStatus=value=>{status=value;onStatus(value);};
@@ -24,17 +24,18 @@ export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFa
     state(){return client.request('/worker/state',{worker:true});},
     studio(name,args,helper=false){const task=helper?helpTask:mainTask;if(!task)throw new AppError('Nenhuma tarefa ativa para consultar o Studio.',409);return client.request('/worker/studio',{worker:true,body:{taskId:task.id,name,args}});}
   };
+  if(secureFiles){const directory=resolve(dataDir,'results');await mkdir(directory,{recursive:true});for(const entry of await readdir(directory)){if(!/^[0-9a-f]{64}\.json$/.test(entry))continue;await secureFiles.upgrade(resolve(directory,entry),b=>JSON.parse(b));}}
   const mainTools=[...TEAM_TOOLS,...teamStudioTools('developer')],helperTools=teamStudioTools('helper');
   const server=await startGuardMcp([
     {token:localToken,tools:mainTools,call:(name,args)=>name==='team_consult'?tools.consult(args.question):name==='team_ask_peer'?tools.askPeer(args.question,args.memberId):name==='team_status'?tools.state():tools.studio(name,args)},
     {token:helperToken,tools:helperTools,call:(name,args)=>tools.studio(name,args,true)}
   ]);
   const factory=runtimeFactory??(options=>new TeamDeveloperRuntime(options));
-  try{runtime=factory({name,dataDir,gateway:{origin:server.origin,token:localToken,tools:mainTools.map(t=>t.name)},helperGateway:{origin:server.origin,token:helperToken,tools:helperTools.map(t=>t.name)},tools});await runtime.initialize?.();}
+  try{runtime=factory({name,dataDir,secureFiles,gateway:{origin:server.origin,token:localToken,tools:mainTools.map(t=>t.name)},helperGateway:{origin:server.origin,token:helperToken,tools:helperTools.map(t=>t.name)},tools});await runtime.initialize?.();}
   catch(e){await runtime?.close();await server.close();throw e;}
   async function finish(task,result){
     await mkdir(resolve(dataDir,'results'),{recursive:true});
-    await writeFile(resolve(dataDir,'results',digest(task.id)+'.json'),JSON.stringify({taskId:task.id,...result}),{mode:0o600});
+    const file=resolve(dataDir,'results',digest(task.id)+'.json'),data=JSON.stringify({taskId:task.id,...result});if(secureFiles)await secureFiles.write(file,data);else await writeFile(file,data,{mode:0o600});
     // Só o envio convencional do resultado é repetido; nunca o turno da IA.
     for(let attempt=0;attempt<3;attempt++)try{return await client.request('/worker/complete',{worker:true,body:{taskId:task.id,...result}});}catch(e){if(e.status||attempt===2)throw e;await new Promise(r=>setTimeout(r,500*(attempt+1)));}
   }

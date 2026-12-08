@@ -2,7 +2,7 @@
 
 ## Runtime utilizado
 
-- **OpenAI Codex 0.172.0** — executável instalado separadamente no computador, utilizado por processo e protocolo App Server. Não copiamos tokens nem redistribuímos esse binário no instalador da prévia. Origem: https://github.com/openai/codex. Texto Apache-2.0 e NOTICE da revisão fonte inspecionada estão em licenses/. O commit remoto da auditoria não é apresentado como revisão exata do binário instalado.
+- **OpenAI Codex 0.172.0** — executável oficial não modificado incluído desde a 0.8, utilizado por processo e protocolo App Server. Pacote npm @openai/codex@0.172.0-win32-x64 conferido por SHA-512; somente vendor/x86_64-pc-windows-msvc/bin/codex.exe e avisos Apache/NOTICE são redistribuídos. Voz e suas bibliotecas opcionais não são incluídas. Não copiamos tokens. Origem: https://github.com/openai/codex. Texto Apache-2.0 e NOTICE da revisão fonte inspecionada estão em licenses/. O commit remoto da auditoria não é apresentado como revisão exata do binário; a distribuição fixa a versão e a integridade do pacote oficial.
 - **Electron 45.6.1** — runtime distribuído no aplicativo. Electron é MIT; Chromium, Node e componentes possuem avisos próprios incluídos na distribuição do runtime (LICENSE.electron.txt e LICENSES.chromium.html).
 - **electron-builder 26.18.0** — ferramenta de build, MIT, não parte da lógica de produto. Dependências de build fixadas no lockfile.
 - **Node SQLite** — implementação integrada ao runtime Node, sem módulo SQLite nativo de terceiros adicionado pelo aplicativo. Avisos são os do runtime.

@@ -1,6 +1,6 @@
 {
   "name": "gamedev-ai-studio",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Colaboração para desenvolver jogos com Codex",
   "private": true,
   "type": "module",
@@ -26,6 +26,8 @@
     "test:recovery:ui": "electron scripts/prove-recovery-ui.cjs",
     "dist:win": "node scripts/prepare-runtime.mjs && electron scripts/prepare-icon.cjs && electron-builder --win nsis --x64",
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
+    "test:workspace:ui": "electron scripts/prove-workspace-ui.cjs",
+    "test:coordinator": "node scripts/prove-coordinator.mjs",
     "test:setup:ui": "electron scripts/prove-setup-ui.cjs",
     "prepare:icon": "electron scripts/prepare-icon.cjs"
   },

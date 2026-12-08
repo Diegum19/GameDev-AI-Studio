@@ -1,3 +1,4 @@
+import {MEMORY_TOOLS} from '../memory.mjs';
 const schema=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const string=(description,maxLength=200)=>({type:'string',description,maxLength});
 export const ROBLOX_TOOLS=[
@@ -6,14 +7,14 @@ export const ROBLOX_TOOLS=[
   {name:'studio_read',description:'Lê conteúdo e hash atual pelo ID do catálogo. Leia antes de propor.',inputSchema:schema({id:string('Identidade local do script')})},
   {name:'studio_propose',description:'Registra uma proposta de alteração em ModuleScript existente para revisão humana. Não executa a mudança. Use expectedHash da leitura; uma mudança posterior invalida a proposta.',inputSchema:schema({id:string('ID do script'),source:string('Novo código fonte completo',131072),expectedHash:string('SHA-256 da fonte lida',64),task:string('Motivo da alteração',2000),requestId:string('ID único desta proposta',100)})}
 ];
-export function toolsFor(role){return ROBLOX_TOOLS.filter(t=>role==='developer-local'||!['studio_propose','team_consult'].includes(t.name)).map(t=>({...t,annotations:{readOnlyHint:!['studio_propose','team_consult'].includes(t.name),destructiveHint:false,openWorldHint:t.name==='team_consult',idempotentHint:t.name!=='team_consult'}}));}
+export function toolsFor(role){return [...ROBLOX_TOOLS,...(role==='coordinator-local'?MEMORY_TOOLS:[])].filter(t=>role==='developer-local'||!['studio_propose','team_consult'].includes(t.name)).map(t=>({...t,annotations:{readOnlyHint:!['studio_propose','team_consult','memory_write'].includes(t.name),destructiveHint:false,openWorldHint:t.name==='team_consult',idempotentHint:t.name!=='team_consult'}}));}
 export async function serveMcp(message,gateway,role,team){
   const id=message?.id??null;
   const result=value=>({jsonrpc:'2.0',id,result:value});
   const error=(code,text)=>({jsonrpc:'2.0',id,error:{code,message:text}});
   if(message?.jsonrpc!=='2.0'||typeof message.method!=='string')return error(-32600,'Requisição MCP inválida.');
   if(message.method==='notifications/initialized')return null;
-  if(message.method==='initialize')return result({protocolVersion:'2024-11-05',capabilities:{tools:{listChanged:false}},serverInfo:{name:'GameDev Roblox Guard',version:'0.8.0'}});
+  if(message.method==='initialize')return result({protocolVersion:'2024-11-05',capabilities:{tools:{listChanged:false}},serverInfo:{name:'GameDev Roblox Guard',version:'0.9.0'}});
   if(message.method==='ping')return result({});
   if(message.method==='tools/list')return result({tools:toolsFor(role)});
   if(message.method!=='tools/call')return error(-32601,'Método não permitido.');
@@ -23,7 +24,8 @@ export async function serveMcp(message,gateway,role,team){
   if(!args||typeof args!=='object'||Array.isArray(args)||Object.keys(args).some(k=>!Object.hasOwn(tool.inputSchema.properties,k))||tool.inputSchema.required.some(k=>typeof args[k]!=='string'||args[k].length>tool.inputSchema.properties[k].maxLength))return error(-32602,'Argumentos inválidos.');
   try{
     let response;
-    if(tool.name==='team_consult')response=await team.consult(args.question);
+    if(tool.name.startsWith('memory_'))response=await team.memory(tool.name,args);
+    else if(tool.name==='team_consult')response=await team.consult(args.question);
     else {
       let coordination;
       if(tool.name==='studio_propose' && team){const job=team.assertCoordinated();coordination={job,assert:()=>{if(team.assertCoordinated()!==job)throw new Error('A tarefa mudou durante a proposta.');}};}

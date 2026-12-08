@@ -24,16 +24,43 @@ const call=(f,i,name,args)=>f.members[i].client.request('/worker/studio',{worker
 async function read(f,i=0,id='module1'){const catalog=await call(f,i,'studio_catalog',{});return call(f,i,'studio_read',{id,shareId:catalog.shareId});}
 async function propose(f,i=0,{id='module1',requestId='proposal',source='return {changed = true}\n',reading}={}){const r=reading??await read(f,i,id);return call(f,i,'studio_propose',{id,shareId:r.shareId,expectedHash:r.hash,source,task:'Alteração técnica mínima',requestId});}
 
-test('Roblox equipe: três autoras e coordenadora leem a mesma referência, propostas não escrevem',async t=>{
+test('Roblox equipe: três autoras leem; uma reserva e duas aguardam sem escrever',async t=>{
   const f=await fixture(t);await Promise.all(f.members.map((_,i)=>task(f,i)));const ops=await Promise.all(f.members.map((_,i)=>propose(f,i,{source:`return ${i+1}\n`})));
-  assert.equal(new Set(ops.map(o=>o.id)).size,3);assert.equal(new Set(ops.map(o=>o.owner)).size,3);assert.equal(f.bridge.calls,0);assert.equal(f.hub.studio.state().operations.length,3);
-  const cat=await f.hub.studio.call('studio_catalog',{}),source=await f.hub.studio.call('studio_read',{id:'module1',shareId:cat.shareId});assert.equal(source.hash,ops[0].before_hash);
+  assert.equal(ops.filter(o=>o.id).length,1);assert.equal(ops.filter(o=>o.waiting).length,2);assert.equal(f.bridge.calls,0);assert.equal(f.hub.studio.state().operations.length,1);assert.equal(f.hub.studio.state().reservations.length,3);
+  const cat=await f.hub.studio.call('studio_catalog',{}),source=await f.hub.studio.call('studio_read',{id:'module1',shareId:cat.shareId});assert.equal(source.hash,ops.find(o=>o.id).before_hash);
   await assert.rejects(f.hub.studio.call('studio_propose',{id:'module1'}),/permitid/);assert.equal(f.hub.database.db.prepare("SELECT count(*) AS n FROM studio_events WHERE actor='coordinator' AND tool='studio_read'").get().n,1);
 });
-test('Roblox equipe: aprovações concorrentes do mesmo script permitem uma única escrita',async t=>{
+test('Roblox equipe: uma proposta ativa e duas na fila, aprovação idempotente',async t=>{
   const f=await fixture(t);for(let i=0;i<3;i++)await task(f,i);const ops=await Promise.all(f.members.map((_,i)=>propose(f,i,{source:`return ${i+2}\n`})));
-  const result=await Promise.allSettled(ops.map(o=>f.hub.studio.apply(o.id)));assert.equal(result.filter(r=>r.status==='fulfilled').length,1);assert.equal(f.bridge.calls,1);assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM versions').get().n,2);
-  const committed=ops.find(o=>f.gateway.detail(o.id).status==='committed');await f.hub.studio.apply(committed.id);assert.equal(f.bridge.calls,1);
+  assert.equal(ops.filter(o=>o.waiting).length,2);const prepared=ops.find(o=>o.id);
+  await f.hub.studio.apply(prepared.id);assert.equal(f.bridge.calls,1);assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM versions').get().n,2);
+  await f.hub.studio.apply(prepared.id);assert.equal(f.bridge.calls,1);
+});
+
+test('fila: descartar proposta libera a próxima etapa sem conceder escrita à IA',async t=>{
+  const f=await fixture(t);await task(f,0);await task(f,1);const op=await propose(f,0),pending=await propose(f,1);
+  assert.equal(pending.waiting,true);await f.members[1].client.request('/worker/park',{worker:true,body:{taskId:f.members[1].task.id}});
+  await f.members[0].client.request('/worker/complete',{worker:true,body:{taskId:f.members[0].task.id,answer:'Proposta para revisão'}});
+  assert.equal(f.hub.studio.work.state().find(r=>r.id===op.metadata.team.workId).status,'review');
+  f.hub.studio.dismiss(op.id);assert.equal(f.gateway.detail(op.id).status,'rejected');assert.equal(f.bridge.calls,0);
+  const resumed=(await f.members[1].client.request('/worker/claim',{worker:true,body:{}})).task;
+  assert.notEqual(resumed.id,f.members[1].task.id);assert.equal(resumed.root,f.members[1].task.id);
+  f.members[1].task=resumed;await assert.rejects(read(f,1),/coordenadora/);
+});
+
+test('fila: resultado incerto nunca passa a vez, inclusive após expiração e reinício',async t=>{
+  const f=await fixture(t);await task(f,0);await task(f,1);const op=await propose(f,0);await propose(f,1);await f.members[1].client.request('/worker/park',{worker:true,body:{taskId:f.members[1].task.id}});
+  f.bridge.timeout=true;await assert.rejects(f.hub.studio.apply(op.id),/Timeout/);assert.throws(()=>f.hub.studio.dismiss(op.id),/não enviada/);
+  const now=f.hub.database.clock()+1000000;f.hub.database.clock=()=>now;f.hub.studio.work.reconcile();
+  assert.equal(f.hub.studio.work.state().find(r=>r.id===op.metadata.team.workId).status,'blocked');assert.equal(f.bridge.calls,1);
+  await f.hub.close();f.hub=await startTeamHub({dataDir:join(f.dir,'central'),studioGateway:f.gateway,coordinator:fakeCoordinator,pollMs:20});
+  f.hub.studio.work.reconcile();assert.equal(f.hub.studio.work.state().filter(r=>r.status==='blocked').length,1);assert.equal(f.hub.studio.work.state().filter(r=>r.status==='granted').length,0);assert.equal(f.gateway.detail(op.id).status,'uncertain');
+});
+
+test('fila: expiração impede aprovar código antigo e retoma uma etapa com identidade nova',async t=>{
+  const f=await fixture(t);await task(f,0);await task(f,1);const op=await propose(f,0);await propose(f,1);await f.members[1].client.request('/worker/park',{worker:true,body:{taskId:f.members[1].task.id}});
+  const now=f.hub.database.clock()+900001;f.hub.database.clock=()=>now;f.hub.database.db.prepare('UPDATE members SET seen=?').run(now);f.hub.studio.work.reconcile();
+  await assert.rejects(f.hub.studio.apply(op.id),/Reserva/);const resumed=(await f.members[1].client.request('/worker/claim',{worker:true,body:{}})).task;assert.notEqual(resumed.id,f.members[1].task.id);assert.equal(f.bridge.calls,0);
 });
 test('Roblox equipe: scripts diferentes permitem escrita independente',async t=>{
   const f=await fixture(t);await task(f,0);await task(f,1);const [a,b]=await Promise.all([propose(f,0),propose(f,1,{id:'module2',source:'return {valid = false}\n'})]);await Promise.all([f.hub.studio.apply(a.id),f.hub.studio.apply(b.id)]);assert.equal(f.bridge.calls,2);
@@ -66,7 +93,7 @@ test('Roblox equipe: resposta de leitura em atraso não sobrevive à revogação
 });
 test('Roblox equipe: resultado incerto bloqueia recurso após prazo e nova seleção',async t=>{
   const f=await fixture(t);await task(f);const op=await propose(f);f.bridge.timeout=true;await assert.rejects(f.hub.studio.apply(op.id),/Timeout/);assert.equal(f.gateway.detail(op.id).status,'uncertain');let now=Date.now()+400000;f.store.clock=()=>now;
-  await f.hub.studio.select('studio-test',{testWrites:true});const next=await propose(f,0,{requestId:'next'});await assert.rejects(f.hub.studio.apply(next.id),/incerto/);assert.equal(f.bridge.calls,1);assert.throws(()=>f.store.reserve({project:'initial',resource:op.resource,owner:'outro',task:'retomar'}),/incerto/);
+  await f.hub.studio.select('studio-test',{testWrites:true});await assert.rejects(propose(f,0,{requestId:'next'}),/incerto/);assert.equal(f.bridge.calls,1);assert.throws(()=>f.store.reserve({project:'initial',resource:op.resource,owner:'outro',task:'retomar'}),/incerto/);
 });
 test('Roblox equipe: reinício preserva journal e histórico, mas exige selecionar e propor novamente',async t=>{
   const f=await fixture(t);await task(f);const op=await propose(f);f.store.db.prepare("UPDATE write_operations SET status='applying' WHERE id=?").run(op.id);await f.hub.close();f.hub=await startTeamHub({dataDir:join(f.dir,'central'),studioGateway:f.gateway,coordinator:fakeCoordinator,pollMs:20});assert.equal(f.hub.studio.state().selection,null);assert.equal(f.hub.studio.state().operations[0].status,'applying');await assert.rejects(f.hub.studio.apply(op.id),/selecionar/);assert.throws(()=>f.store.reserve({project:'initial',resource:op.resource,owner:'outro',task:'retomar'}),/incerto/);assert.equal(f.bridge.calls,0);

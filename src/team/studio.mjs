@@ -1,3 +1,4 @@
+import {WorkQueue} from './work-queue.mjs';
 import {randomUUID} from 'node:crypto';
 import {AppError,required} from '../errors.mjs';
 import {ROBLOX_TOOLS} from '../roblox/agent-tools.mjs';
@@ -14,8 +15,16 @@ export function teamStudioTools(role='developer'){
 export class TeamStudio{
   constructor(database,gateway,notify=()=>{}){
     this.database=database;this.gateway=gateway;this.notify=notify;this.share=null;this.selecting=false;this.applying=0;this.pendingApplies=new Set();this.stopping=false;
+    this.work=new WorkQueue(this);
     database.db.exec('CREATE TABLE IF NOT EXISTS studio_reads(member TEXT NOT NULL,task TEXT NOT NULL,boot TEXT NOT NULL,generation INTEGER NOT NULL,share TEXT NOT NULL,script TEXT NOT NULL,hash TEXT NOT NULL,PRIMARY KEY(member,task,share,script))');
     database.db.exec('CREATE TABLE IF NOT EXISTS studio_events(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,task TEXT,share TEXT NOT NULL,tool TEXT NOT NULL,script TEXT,hash TEXT,operation TEXT,created INTEGER NOT NULL)');
+  }
+  async reserve(args,context){
+    if(!context?.shared||!context.task||context.task.kind!=='main')throw new AppError('Reservas automáticas exigem uma consulta ativa da desenvolvedora.',403);
+    context.assert();this.ready(args.shareId);const catalog=await this.catalog();context.assert();
+    const ids=[...new Set(args.ids.split(',').map(x=>x.trim()).filter(Boolean))];if(!ids.length||ids.length>20)throw new AppError('Escolha de 1 a 20 scripts reais.');
+    const items=ids.map(id=>catalog.items.find(i=>i.id===id));if(items.some(i=>!i))throw new AppError('Recurso não encontrado no catálogo atual.',409);
+    return this.work.request(context,args.shareId,args.label,items,args.requestId);
   }
   async select(studio,options){
     if(this.stopping)throw new AppError('Central encerrando.',503);
@@ -23,7 +32,7 @@ export class TeamStudio{
     if(this.selecting||this.applying)throw new AppError('Aguarde a seleção/aplicação em andamento.',409);
     this.selecting=true;this.share=null;this.changed();
     try{const result=await this.gateway.select(studio,options);this.share={id:randomUUID(),selection:this.gateway.requireSelection()};this.changed();return {...result,shareId:this.share.id};}
-    finally{this.selecting=false;}
+    finally{this.selecting=false;this.work.reconcile();}
   }
   changed(){this.database.event('all','studio');this.notify();}
   ready(shareId){
@@ -57,21 +66,26 @@ export class TeamStudio{
     const task=this.coordinated(member,boot,taskId,{proposal:true});
     const receipt=this.database.db.prepare('SELECT * FROM studio_reads WHERE member=? AND task=? AND share=? AND script=?').get(member.id,task.id,share.id,args.id);
     if(!receipt||receipt.boot!==boot||receipt.generation!==task.generation||receipt.hash!==args.expectedHash)throw new AppError('Leia esta versão do script nesta tarefa antes de propor.',409);
-    const binding={memberId:member.id,name:member.name,boot,generation:task.generation,taskId,shareId:share.id};
-    const assert=()=>{this.ready(share.id);this.coordinated(member,boot,taskId,{proposal:true});};
+    let reservation=this.work.forTask(task.id);
+    if(!reservation){const catalog=await this.catalog();this.coordinated(member,boot,taskId,{proposal:true});const item=catalog.items.find(i=>i.id===args.id);if(!item)throw new AppError('Script ausente no catálogo.',409);this.work.request({member,boot,task},share.id,item.path??args.id,[item],'auto:'+args.requestId);reservation=this.work.forTask(task.id);}
+    if(reservation?.status==='waiting')return{waiting:true,reservation:this.work.public(reservation)};
+    this.work.assert(reservation?.id,task.id,share.id,args.id);
+    const binding={workId:reservation.id,memberId:member.id,name:member.name,boot,generation:task.generation,taskId,shareId:share.id};
+    const assert=()=>{this.ready(share.id);this.coordinated(member,boot,taskId,{proposal:true});this.work.assert(reservation.id,task.id,share.id,args.id);};
     const operation=await this.gateway.propose({...args,requestId:`team-${digest(member.id+':'+args.requestId)}`},`team-developer:${member.id}`,{job:taskId,team:binding,assert});
     this.audit(name,{shareId:share.id,id:args.id,hash:args.expectedHash,operation:operation.id},context);this.changed();return operation;
   }
   audit(tool,result,context){this.database.db.prepare('INSERT INTO studio_events(actor,task,share,tool,script,hash,operation,created) VALUES (?,?,?,?,?,?,?,?)').run(context?.member.id??'coordinator',context?.taskId??null,result.shareId,tool,result.id??null,result.hash??null,result.operation??null,this.database.clock());}
   detail(id){const op=this.gateway?.detail(id);if(!op?.metadata.team)throw new AppError('Proposta de equipe não encontrada.',404);return op;}
   state(){
-    const operations=this.gateway?this.gateway.store.db.prepare('SELECT id,status,resource,owner,error,created,metadata FROM write_operations ORDER BY created DESC LIMIT 100').all().filter(op=>JSON.parse(op.metadata).team).map(({metadata,...op})=>{const meta=JSON.parse(metadata);return {...op,author:meta.team.name,path:meta.path};}):[];
+    const operations=this.gateway?this.gateway.store.db.prepare('SELECT id,status,resource,owner,error,created,metadata FROM write_operations ORDER BY created DESC LIMIT 100').all().filter(op=>JSON.parse(op.metadata).team).map(({metadata,...op})=>{const meta=JSON.parse(metadata);return {...op,taskId:meta.team.taskId,author:meta.team.name,path:meta.path};}):[];
     let selection=null;if(this.share){try{this.ready();selection={...this.gateway.publicSelection(),shareId:this.share.id,scope:'central-reference'};}catch{}}
     const resources=new Set(operations.map(o=>o.resource));const leases=this.gateway?this.gateway.store.state().leases.filter(l=>resources.has(l.resource)):[];
-    return{selection,operations,leases,scope:'central-reference',distributedWrites:false};
+    return{selection,operations,leases,reservations:this.work.state(),scope:'central-reference',distributedWrites:false};
   }
   assertReview(op){
     const b=op.metadata.team;this.ready(b.shareId);
+    if(b.workId)this.work.assert(b.workId,b.taskId,b.shareId,op.metadata.id);
     const member=this.database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(b.memberId),task=this.database.db.prepare('SELECT * FROM tasks WHERE id=?').get(b.taskId);
     if(!member||member.boot!==b.boot||member.generation!==b.generation||member.seen<=0||this.database.clock()-member.seen>=45000||!task||task.owner!==member.id||task.boot!==b.boot||task.generation!==b.generation||!['running','completed'].includes(task.status))throw new AppError('Autor ou tarefa deixou de ser válido. Solicite nova proposta.',409);
   }
@@ -83,8 +97,9 @@ export class TeamStudio{
     const raw=this.gateway.detail(id),human=raw.owner==='human-central'&&raw.metadata.restore?.actor==='human',op=human?raw:this.detail(id);if(op.status==='committed')return op;
     const validate=()=>human?this.ready(op.metadata.restore.shareId):this.assertReview(op);validate();this.applying++;
     try{return await this.gateway.apply(id,validate,approval);}
-    finally{this.applying--;this.changed();}
+    finally{this.applying--;this.work.reconcile();this.changed();}
   }
+  dismiss(id){const op=this.detail(id);if(op.status!=='prepared')throw new AppError('Só uma proposta ainda não enviada pode ser descartada.',409);this.gateway.store.db.prepare("UPDATE write_operations SET status='rejected',error='Descartada pelo humano da central.' WHERE id=? AND status='prepared'").run(id);this.work.reconcile();this.changed();return this.detail(id);}
   async inspect(id){this.detail(id);return this.gateway.inspectUncertain(id);}
   prepareRestore(input){const share=this.ready();return this.gateway.prepareRestore(input,{shareId:share.id,assert:()=>this.ready(share.id)});}
   async stop(){this.stopping=true;await Promise.allSettled([...this.pendingApplies]);}

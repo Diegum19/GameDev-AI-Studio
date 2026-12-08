@@ -2,7 +2,15 @@
 
 Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas. Base: Codex App Server oficial, interface própria em português e coordenação persistente.
 
-## Prévia 0.8
+## Prévia 0.9
+
+- Uma única coordenadora para toda a equipe; o chat privado conversa com essa mesma coordenadora. Ela consulta o Studio sem alterar o jogo e pode manter a memória compartilhada automaticamente.
+- Memória com autoria, revisões, histórico, edição otimista e atualização comum para os integrantes. Chats privados não publicam decisões automaticamente.
+- Fila temporária por sistema e scripts: quem aguarda retoma com nova consulta e leitura. Propostas e resultados incertos continuam sujeitos às proteções de escrita.
+- Interface com altura de aplicativo, listas internas, tarefas com pedidos reais e filtros. Removidos Desenvolvimento e os textos repetitivos do painel. Equipe, conversas, recursos e backups revisados.
+- [Funcionamento, limites e reprodução](docs/COORDINATION.md). Instalador local: dist/GameDev AI Studio Setup 0.9.0.exe. Atualização manual preserva o perfil.
+
+### Fundação 0.8
 
 - Espaços de jogos isolados no desktop: bancos, conversas, sessões, equipes, backups, chaves e tokens separados. Trocar encerra o backend anterior e exige selecionar o Studio novamente. A associação de um lugar publicado bloqueia outro lugar no mesmo espaço.
 - Dados do aplicativo criptografados em disco: SQLite funciona em memória, com journal AES-GCM durável, transações, lock do sistema e checkpoint. Migração conserva identidade, rowids e bloqueios incertos; os exemplares antigos também são protegidos. Cada jogo tem chave protegida pelo Windows. Credenciais nativas do Codex continuam com o Codex.
@@ -47,7 +55,7 @@ Para o modo local de teste do Roblox:
 
 1. Abra um lugar de teste no Studio e habilite o MCP oficial.
 2. Em Recursos e reservas, busque Studios abertos e selecione o lugar.
-3. Converse com a desenvolvedora: ela consulta a coordenadora automaticamente. Veja a discussão na sala da equipe. Para falar diretamente com a coordenadora, use Minha coordenadora.
+3. Converse com a desenvolvedora: ela consulta a coordenadora automaticamente. Veja a discussão na sala da equipe. Para falar diretamente com a coordenadora, use Coordenadora da equipe.
 4. Revise as propostas no histórico. Para testar escrita, indique que é um lugar local de teste, confira antes/depois e autorize a proposta específica.
 
 A consulta entre IAs é automática. A revisão humana acima se refere à aplicação de código no Studio.

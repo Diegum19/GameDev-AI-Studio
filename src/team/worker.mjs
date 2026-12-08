@@ -19,10 +19,10 @@ export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFa
   const tasks=new Set();let delay=500,lastError=null;
   const setStatus=value=>{status=value;onStatus(value);};
   const tools={
-    async consult(question){const task=mainTask;if(!task)throw new AppError('Nenhuma tarefa principal ativa.',409);required(question,'Consulta',6000);return client.request('/worker/consult',{worker:true,body:{taskId:task.id,requestId:digest(task.id+':consult:'+question),question}});},
+    async consult(question){const task=mainTask;if(!task)throw new AppError('Nenhuma tarefa principal ativa.',409);required(question,'Consulta',6000);const result=await client.request('/worker/consult',{worker:true,body:{taskId:task.id,requestId:digest(task.id+':consult:'+question),question}});if(result.reservation?.waiting)task.waiting=true;return result;},
     async askPeer(question,memberId='auto'){const task=mainTask;if(!task)throw new AppError('Nenhuma tarefa principal ativa.',409);required(question,'Pedido de ajuda',6000);return client.request('/worker/peer',{worker:true,body:{taskId:task.id,requestId:digest(task.id+':peer:'+memberId+':'+question),question,memberId}});},
     state(){return client.request('/worker/state',{worker:true});},
-    studio(name,args,helper=false){const task=helper?helpTask:mainTask;if(!task)throw new AppError('Nenhuma tarefa ativa para consultar o Studio.',409);return client.request('/worker/studio',{worker:true,body:{taskId:task.id,name,args}});}
+    async studio(name,args,helper=false){const task=helper?helpTask:mainTask;if(!task)throw new AppError('Nenhuma tarefa ativa para consultar o Studio.',409);const result=await client.request('/worker/studio',{worker:true,body:{taskId:task.id,name,args}});if(result.waiting)task.waiting=true;return result;}
   };
   if(secureFiles){const directory=resolve(dataDir,'results');await mkdir(directory,{recursive:true});for(const entry of await readdir(directory)){if(!/^[0-9a-f]{64}\.json$/.test(entry))continue;await secureFiles.upgrade(resolve(directory,entry),b=>JSON.parse(b));}}
   const mainTools=[...TEAM_TOOLS,...teamStudioTools('developer')],helperTools=teamStudioTools('helper');
@@ -45,9 +45,11 @@ export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFa
       if(task.kind==='main')question=(await runtime.question(task)).slice(0,6000);
       else question=`Recebi este pedido de ajuda de outra desenvolvedora. Antes de responder, qual orientação você recomenda?\n${task.question}`.slice(0,6000);
       const consultation=await client.request('/worker/consult',{worker:true,body:{taskId:task.id,requestId:digest(task.id+':initial'),question}});
+      if(consultation.reservation?.waiting){await client.request('/worker/park',{worker:true,body:{taskId:task.id}});return;}
       const answer=task.kind==='main'?await runtime.finish(task,consultation.answer):await runtime.help(task,consultation.answer);
+      if(task.waiting){await client.request('/worker/park',{worker:true,body:{taskId:task.id}});return;}
       await finish(task,{answer:required(answer,'Resposta',40000)});
-    }catch(e){try{await finish(task,{error:e.message});}catch{onStatus('result-pending');}}
+    }catch(e){try{if(task.waiting)await client.request('/worker/park',{worker:true,body:{taskId:task.id}});else await finish(task,{error:e.message});}catch{onStatus('result-pending');}}
     finally{if(task.kind==='main')mainTask=null;else helpTask=null;onStatus(status);}
   }
   async function loop(){

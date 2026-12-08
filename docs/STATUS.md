@@ -1,3 +1,23 @@
+# Continuidade — prévia 0.9
+
+## Interface, coordenadora única e fila de recursos
+
+Implementados os ajustes pedidos por Diego em 08/12/2026: removida a aba Desenvolvimento, o hero repetitivo e Liberdade para colaborar. Janela delimitada, com rolagem nos painéis internos; compositor visível, tarefas com pedido real/filtros/estado de revisão, topologia de uma coordenadora e três desenvolvedoras, fila por sistema/recurso, memória editável com histórico, busca e conferência dos backups.
+
+A coordenadora central já era única. Nomes e instruções foram corrigidos; chats privados são contextos separados com a mesma coordenadora. Seus turnos locais também passaram a ser serializados. Novas ferramentas guardadas permitem manter memória técnica comum e reservar etapas durante a consulta automática. Escrita de jogo continua exclusiva da interface humana e publicados/Team Create continuam somente leitura.
+
+Fila persistida com exclusão por sistema normalizado, script/caminho, espera sem turnos ociosos e retomada automática em uma nova identidade de tarefa, mantendo correlação de origem. Nova etapa exige consulta e leitura novas. Reservas de planejamento não substituem CAS/journal; prazo, queda ou revogação não liberam operação incerta. Descartar proposta não enviada é ação humana da central. [Protocolo e limites](COORDINATION.md).
+
+130 testes convencionais aprovados, incluindo fila de três executores, revisão concorrente da memória, persistência criptografada, consulta tardia, FIFO, expiração, descarte e bloqueio incerto após reiniciar. Prova Electron/DPAPI real passou em 720×600, 1000×760 e 1440×980, nos temas claro/escuro; IAs, Studio e rede entre PCs explicitamente simulados. Codex real registrou e releu memória no modo local. Coordenadora Codex real de equipe também leu o Studio simulado, reservou a etapa, escreveu memória e devolveu orientação ao chat de origem. Inventários: desenvolvedora equipe 6, coordenadora 5 e apoio 2; nenhuma IA aplica código. Três processos locais separados também passaram: uma proposta de cada vez, nova leitura nas retomadas, duas ajudas, retorno privado e aprovações idempotentes. A prova de recuperação com bancos/cofre criptografados, atraso de 40 ms e resposta perdida passou; repetição não duplicou a restauração e a cópia integral antiga conferiu. Studio e modelos dessa prova foram simulados. Evidências privadas: team-roblox-simulation-proof-09.json, recovery-simulation-proof-09.json, 09-tests-final.log, workspace-ui-proof-09.json, coordinator-real-proof-09.json, team-coordinator-real-proof-09.json.
+
+Instalador NSIS 0.9.0 gerado, 287.358.589 bytes; SHA-256 e971792a37d4a9c285a7abc9d4dd9f7236e1ac240c3ec123cdea6f9929b935c5. Os 49 arquivos de runtime/interface/manifesto conferiram com o ASAR. O executável abriu e reiniciou cópia isolada do perfil de teste 0.8: identidade, conversa privada/correlação, nome, dois relatórios, backup nativo de 67.989 bytes e cópia preservados sem duplicar. DPAPI e login ChatGPT reais, inventários 6/5/2 e escrita desabilitada. Relatório privado 09-migration-proof.json. A instalação real do usuário foi preservada. Computadores dos amigos e Team Create independente continuam pendentes. Nenhum jogo real foi alterado.
+
+## Release privada 0.8
+
+Publicada e conferida no GitHub: https://github.com/Diegum19/GameDev-AI-Studio/releases/tag/v0.8.0. Repositório permaneceu privado. Pré-lançamento com instalador e SHA256SUMS.txt; alvo f23daae8f0f609fcb77616b1b1763e323541fbaf. Tamanho e digest informados pelo GitHub coincidem com os 287.348.904 bytes e SHA-256 da 0.8. A Release 0.8 preserva o artefato anterior; não contém as mudanças da 0.9.
+
+---
+
 # Continuidade — prévia 0.8
 
 ## Jogos, proteção dos dados e conexão guiada

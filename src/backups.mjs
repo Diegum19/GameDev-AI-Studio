@@ -32,6 +32,7 @@ export class PlaceBackups{
    try{await this.writeFresh(this.file(id,row.format),bytes);this.store.transaction(()=>{this.store.db.prepare("UPDATE place_backups SET status='ready' WHERE id=?").run(id);this.store.event('initial','backup.created',{id,hash:row.hash,size:row.size});});return{...row,status:'ready'};}
    catch(e){this.store.db.prepare("UPDATE place_backups SET status='incomplete' WHERE id=?").run(id);throw new AppError(e.status?e.message:'Não foi possível guardar o backup. Nenhum arquivo existente foi substituído.',e.status??500);}
  });}
+ async check(id){requireId(id);const row=this.store.db.prepare('SELECT * FROM place_backups WHERE id=?').get(id);if(!row)throw new AppError('Backup não encontrado.',404);await this.verified(row);return{id,hash:row.hash,size:row.size,verified:true};}
  async restoreCopy({id,requestId}){requireId(id);requireId(requestId);return this.run('copy:'+requestId,id,async()=>{
    const row=this.store.db.prepare('SELECT * FROM place_backups WHERE id=?').get(id);if(!row)throw new AppError('Backup não encontrado.',404);const bytes=await this.verified(row),old=this.store.db.prepare('SELECT * FROM place_copies WHERE id=?').get(requestId);
    if(old){if(old.backup!==id)throw new AppError('Identificador da cópia já utilizado.',409);if(old.status!=='ready')throw new AppError('Cópia incompleta; escolha uma nova solicitação.',409);await this.verified(row,requestId);return{...old,name:row.name,format:row.format,hash:row.hash,size:row.size};}

@@ -1,3 +1,4 @@
+import {ProjectMemory} from './memory.mjs';
 import {SecureDatabase} from './secure-database.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash } from 'node:crypto';
@@ -22,6 +23,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS write_operations(id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), resource TEXT NOT NULL, owner TEXT NOT NULL, generation INTEGER NOT NULL, status TEXT NOT NULL, before_source TEXT NOT NULL, after_source TEXT NOT NULL, before_hash TEXT NOT NULL, after_hash TEXT NOT NULL, metadata TEXT NOT NULL, error TEXT, created INTEGER NOT NULL);
       CREATE UNIQUE INDEX IF NOT EXISTS active_write ON write_operations(project,resource) WHERE status IN ('applying','uncertain');
     `);
+    this.memory=new ProjectMemory(this,{project:true});
   }
   transaction(fn) {
     this.db.exec('BEGIN IMMEDIATE');
@@ -30,8 +32,9 @@ export class Store {
   }
   bootstrap() {
     this.db.prepare('INSERT OR IGNORE INTO projects VALUES (?,?)').run('initial','Meu primeiro jogo');
-    for (const [id,name,kind] of [['private','Minha desenvolvedora','private'],['general','Sala da equipe','shared'],['coordinator-private','Minha coordenadora','private']])
+    for (const [id,name,kind] of [['private','Minha desenvolvedora','private'],['general','Sala da equipe','shared'],['coordinator-private','Coordenadora da equipe','private']])
       this.db.prepare('INSERT OR IGNORE INTO conversations VALUES (?,?,?,?,?)').run(id,'initial',name,kind,'local');
+    this.db.prepare("UPDATE conversations SET name='Coordenadora da equipe' WHERE id='coordinator-private' AND name='Minha coordenadora'").run();
     this.db.prepare("UPDATE jobs SET status='interrupted',error='Aplicativo reiniciado durante a tarefa. Confira o histórico antes de tentar novamente.' WHERE status='running'").run();
   }
   event(project, type, data) {
@@ -145,8 +148,8 @@ export class Store {
       projects:this.db.prepare('SELECT * FROM projects').all(),
       conversations:this.db.prepare("SELECT * FROM conversations WHERE kind='shared' OR owner=?").all(user),
       leases:this.db.prepare('SELECT * FROM leases WHERE expires>?').all(this.clock()),
-      jobs:this.db.prepare('SELECT jobs.* FROM jobs JOIN conversations ON conversations.id=jobs.conversation WHERE conversations.kind=\'shared\' OR conversations.owner=? ORDER BY jobs.rowid DESC LIMIT 20').all(user),
-      decisions:this.db.prepare('SELECT * FROM decisions ORDER BY created DESC LIMIT 50').all(),
+      jobs:this.db.prepare('SELECT jobs.*,(SELECT text FROM messages WHERE correlation=jobs.id AND sender=\'Você\' ORDER BY created LIMIT 1) AS question,(SELECT min(created) FROM messages WHERE correlation=jobs.id) AS created FROM jobs JOIN conversations ON conversations.id=jobs.conversation WHERE conversations.kind=\'shared\' OR conversations.owner=? ORDER BY jobs.rowid DESC LIMIT 20').all(user),
+      decisions:this.memory.list(),
       events:this.db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 50').all()
     };
   }

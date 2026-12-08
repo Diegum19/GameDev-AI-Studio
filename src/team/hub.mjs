@@ -1,3 +1,5 @@
+import {MEMORY_TOOLS,coordinatorMemory} from '../memory.mjs';
+import {WORK_TOOLS} from './work-queue.mjs';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -17,19 +19,23 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
   const adminFile=resolve(dataDir,'admin.secret');let adminToken;try{if(secureFiles)await secureFiles.upgrade(adminFile,b=>{if(!/^[0-9a-f]{64}$/.test(b.toString().trim()))throw new Error('Credencial administrativa inválida.');});adminToken=(secureFiles?await secureFiles.read(adminFile):await readFile(adminFile)).toString().trim();}catch(e){if(e.code!=='ENOENT')throw e;adminToken=secret();if(secureFiles)await secureFiles.write(adminFile,adminToken);else await writeFile(adminFile,adminToken,{mode:0o600});}
   const events=new EventEmitter();events.setMaxListeners(30);let stopping=false,origin,queue=Promise.resolve();const pending=new Map();
   const signal=()=>events.emit('change');
-  const reconcile=()=>{const changed=database.reconcilePresence();if(changed)signal();};
+  const reconcile=()=>{const changed=database.reconcilePresence()+studio.work.reconcile();if(changed)signal();};
   const coordinatorState=()=>({available:true,activity:database.db.prepare("SELECT (SELECT count(*) FROM exchanges WHERE status='running')+(SELECT count(*) FROM tasks WHERE status='running' AND kind IN ('general','private-coordinator')) AS n").get().n?'responding':'idle'});
-  const studio=new TeamStudio(database,studioGateway,signal),coordinatorToken=secret(),readTools=teamStudioTools('coordinator');
-  const coordinatorMcp=await startGuardMcp([{token:coordinatorToken,tools:readTools,call:(name,args)=>studio.call(name,args)}]);
+  const studio=new TeamStudio(database,studioGateway,signal),coordinatorToken=secret(),readTools=[...teamStudioTools('coordinator'),...MEMORY_TOOLS,...WORK_TOOLS];
+  let coordinatorContext=null;
+  const coordinatorCall=(name,args,context=coordinatorContext)=>{if(name.startsWith('memory_'))return coordinatorMemory(database.memory,name,args,context);if(name==='work_reserve')return studio.reserve(args,context);return studio.call(name,args);};
+  database.memory.changed=()=>{database.event('all','decision');signal();};
+  const coordinatorMcp=await startGuardMcp([{token:coordinatorToken,tools:readTools,call:coordinatorCall}]);
   const runtime=coordinator??new TeamCoordinatorRuntime(database,resolve(dataDir,'coordinator'),{origin:coordinatorMcp.origin,token:coordinatorToken,tools:readTools.map(t=>t.name)});
   const wait=(ms)=>new Promise(resolve=>{const done=()=>{clearTimeout(timer);events.off('change',done);resolve();};const timer=setTimeout(done,ms);events.once('change',done);});
   function enqueue(fn){const next=queue.catch(()=>{}).then(fn);queue=next;return next;}
+  async function coordinatorReply(input,context){coordinatorContext=context;try{return await runtime.reply({...input,tools:(name,args)=>coordinatorCall(name,args,context)});}finally{coordinatorContext=null;}}
   function centralTask(id){
     return enqueue(async()=>{
       const task=database.db.prepare('SELECT * FROM tasks WHERE id=?').get(id);if(!task||task.status!=='queued'||stopping)return;
       const member=database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(task.owner);if(!member)return;
       database.db.prepare("UPDATE tasks SET status='running' WHERE id=?").run(id);signal();
-      try{const answer=await runtime.reply({question:task.question,key:task.kind==='general'?'general':`private:${member.id}`,sender:member.name,decisions:database.state(member).decisions});database.db.prepare("UPDATE tasks SET status='completed',answer=?,updated=? WHERE id=? AND status='running'").run(answer,clock(),id);if(!database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id).revoked)database.message(task.kind==='general'?'general':`coordinator:${member.id}`,'Coordenadora',answer,id);}
+      try{const answer=await coordinatorReply({question:task.question,key:task.kind==='general'?'general':`private:${member.id}`,sender:member.name,decisions:database.state(member).decisions},{shared:task.kind==='general',correlation:id,assert:()=>{if(database.db.prepare('SELECT status FROM tasks WHERE id=?').get(id)?.status!=='running'||database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id)?.revoked)throw new AppError('Consulta encerrada.',409);}});database.db.prepare("UPDATE tasks SET status='completed',answer=?,updated=? WHERE id=? AND status='running'").run(answer,clock(),id);if(!database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id).revoked)database.message(task.kind==='general'?'general':`coordinator:${member.id}`,'Coordenadora',answer,id);}
       catch(e){database.db.prepare("UPDATE tasks SET status='failed',error=? WHERE id=? AND status='running'").run(e.message,id);}
       finally{database.event(member.id,'task');signal();}
     });
@@ -39,7 +45,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
     const task=database.ownedTask(member,taskId,boot);if(task.status!=='running')throw new AppError('Tarefa inativa.',409);
     const payload=digest(JSON.stringify({taskId,question}));
     const old=database.db.prepare('SELECT * FROM exchanges WHERE id=?').get(requestId);
-    if(old){if(old.actor!==member.id||old.payload_hash!==payload)throw new AppError('Identificador de consulta já usado.',409);if(old.status==='completed')return{answer:old.answer};if(pending.has(requestId))return pending.get(requestId);throw new AppError(old.error??'Consulta interrompida; confira a discussão antes de tentar outra.',409);}
+    if(old){if(old.actor!==member.id||old.payload_hash!==payload)throw new AppError('Identificador de consulta já usado.',409);if(old.status==='completed')return{answer:old.answer,reservation:studio.work.public(studio.work.forTask(taskId))};if(pending.has(requestId))return pending.get(requestId);throw new AppError(old.error??'Consulta interrompida; confira a discussão antes de tentar outra.',409);}
     database.transaction(()=>{
       const count=database.db.prepare('SELECT count(*) AS n FROM exchanges WHERE task=?').get(task.id).n;
       if(count>=(task.kind==='help'?1:4))throw new AppError('Limite de consultas por tarefa atingido.',429);
@@ -50,10 +56,10 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       try{
         if(stopping)throw new AppError('Central encerrando; consulta não iniciada.',503);
         if(database.ownedTask(member,taskId,boot).status!=='running')throw new AppError('Tarefa encerrada antes da consulta.',409);
-        const answer=await runtime.reply({question,key:'general',sender:`IA de ${member.name}`,decisions:database.state(member).decisions});
+        const answer=await coordinatorReply({question,key:'general',sender:`IA de ${member.name}`,decisions:database.state(member).decisions},{shared:true,member,boot,task,correlation:task.root,assert:()=>{if(database.ownedTask(member,taskId,boot).status!=='running')throw new AppError('Tarefa encerrada durante a consulta.',409);}});
         if(database.ownedTask(member,taskId,boot).status!=='running')throw new AppError('Tarefa encerrada durante a consulta.',409);
         database.db.prepare("UPDATE exchanges SET status='completed',answer=? WHERE id=?").run(answer,requestId);
-        database.message('general','Coordenadora',answer,task.root);signal();return{answer};
+        database.message('general','Coordenadora',answer,task.root);signal();return{answer,reservation:studio.work.public(studio.work.forTask(taskId))};
       }catch(e){database.db.prepare("UPDATE exchanges SET status='failed',error=? WHERE id=?").run(e.message,requestId);signal();throw e;}
       finally{pending.delete(requestId);}
     });pending.set(requestId,promise);return promise;
@@ -97,7 +103,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       if(!allowed.has(req.headers.host))throw new AppError('Host não permitido.',403);
       if(req.headers.origin && ![origin,advertisedOrigin].includes(req.headers.origin))throw new AppError('Origem não permitida.',403);
       const url=new URL(req.url,origin);const token=(req.headers.authorization??'').replace(/^Bearer /,'');
-      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.8.0',scope:'central-reference',instance});
+      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.9.0',scope:'central-reference',instance});
       if(req.method==='POST'&&url.pathname==='/team/v1/join'){
         const key=req.socket.remoteAddress;const bucket=rate.get(key)??{start:clock(),n:0};if(clock()-bucket.start>60000){bucket.n=0;bucket.start=clock();}bucket.n++;rate.set(key,bucket);if(bucket.n>20)throw new AppError('Muitas tentativas. Aguarde um minuto.',429);
         const input=await body(req);const joined=database.join(input.invite,input.name);signal();return send(res,201,joined);
@@ -122,6 +128,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
         }
         if(req.method==='POST'&&url.pathname.endsWith('/heartbeat'))return send(res,200,{alive:true});
         if(req.method==='POST'&&url.pathname.endsWith('/disconnect')){database.db.prepare('UPDATE members SET seen=0,boot=NULL WHERE id=?').run(member.id);database.db.prepare("UPDATE tasks SET status='interrupted',error='Executor desconectado durante a tarefa.' WHERE owner=? AND status='running'").run(member.id);reconcile();database.event('all','offline');signal();return send(res,200,{disconnected:true});}
+        if(req.method==='POST'&&url.pathname.endsWith('/park')){const result=studio.work.park(member,boot,(await body(req)).taskId);reconcile();signal();return send(res,200,result);}
         if(req.method==='POST'&&url.pathname.endsWith('/complete')){const input=await body(req);const result=database.complete(member,boot,input.taskId,input);reconcile();signal();return send(res,200,{status:result.status});}
         if(req.method==='POST'&&url.pathname.endsWith('/consult'))return send(res,200,await consult(member,boot,await body(req)));
         if(req.method==='POST'&&url.pathname.endsWith('/peer'))return send(res,200,await askPeer(member,boot,await body(req)));
@@ -141,7 +148,8 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
         return send(res,200,{events:rows,cursor:rows.length?rows.at(-1).id:database.db.prepare('SELECT coalesce(max(id),0) AS n FROM events').get().n});
       }
       if(req.method==='POST'&&url.pathname==='/team/v1/chat'){const input=await body(req);const task=database.submit(member,input);signal();if(['general','private-coordinator'].includes(task.kind))void centralTask(task.id);return send(res,202,{requestId:task.id});}
-      if(req.method==='POST'&&url.pathname==='/team/v1/decisions'){const input=await body(req);database.db.prepare('INSERT INTO decisions VALUES (?,?,?)').run(randomUUID(),required(input.text,'Decisão',4000),clock());database.event('all','decision');signal();return send(res,201,{saved:true});}
+      if(req.method==='GET'&&url.pathname==='/team/v1/memory/history')return send(res,200,database.memory.history(url.searchParams.get('id')));
+      if(req.method==='POST'&&url.pathname==='/team/v1/decisions')return send(res,201,database.memory.write(await body(req),{author:member.name,correlation:'human:'+member.id}));
       throw new AppError('Recurso de equipe indisponível.',404);
     }catch(e){if(!res.headersSent)send(res,e.status??500,{error:e.message});else res.end();}
   });

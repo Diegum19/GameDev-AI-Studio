@@ -11,9 +11,9 @@ export function createTeamUI({api,refresh,notice,element}){
   function render(s){
     state=s;const team=s.team,enabled=team&&team.mode!=='local';$('#team-setup').hidden=!!enabled;$('#team-connected').hidden=!enabled;
     const agents=$('#team-agents');agents.replaceChildren();
-    if(!enabled){const connected=s.runtime.status==='connected';$('#team-agent-count').textContent='02';agents.append(card('Desenvolvedora','developer',connected?'Conectada':'Desconectada','Sua conversa particular e a consulta automática à coordenadora.'),card('Coordenadora','coordinator',connected?'Conectada':'Desconectada','Discussão técnica, decisões e um chat privado separado.'));return;}
+    if(!enabled){const connected=s.runtime.status==='connected';$('#team-agent-count').textContent='02';agents.append(card('Desenvolvedora','developer',connected?'Conectada':'Desconectada','Sua conversa particular e a consulta automática à coordenadora.'),card('Coordenadora da equipe','coordinator',connected?'Conectada':'Desconectada','Uma coordenadora para toda a equipe. Chat privado separado com a mesma IA.'));return;}
     $('#team-agent-count').textContent=`${(team.members?.length??0)+1} / 4`;
-    agents.append(card('Coordenadora central','coordinator',team.coordinator?.available?team.coordinator.activity==='responding'?'Em consulta':'Central acessível':'Sem conexão','Consulta automática para quem estiver trabalhando.'));
+    agents.append(card('Coordenadora da equipe','coordinator',team.coordinator?.available?team.coordinator.activity==='responding'?'Em consulta':'Central acessível':'Sem conexão','Consulta automática para quem estiver trabalhando.'));
     for(const m of team.members??[])agents.append(card(`IA de ${m.name}`,'developer',activityLabel(m.activity??(m.online?'idle':'offline')),activityDescription(m.activity??(m.online?'idle':'offline'))));
     $('#team-connection-title').textContent=team.mode==='host'?'Você mantém a central':'Você está na equipe';
     $('#team-connection-state').textContent=`${team.name??''} · ${team.status==='online'?'Executor conectado':team.status==='revoked'?'Acesso revogado':'Executor sem conexão'} · ${s.runtime.account?'Login Codex verificado':'Login Codex ainda não verificado nesta sessão'}`;

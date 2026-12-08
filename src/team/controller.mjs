@@ -50,7 +50,7 @@ export class TeamController{
     let s;try{s=await this.teamState();}catch(e){s={...this.summary(),members:[],jobs:[],decisions:[],lastError:e.message,status:'offline'};}
     const account=this.worker?.runtime.accountInfo??this.account??null;
     if(this.config.mode==='host'&&s.roblox?.selection)s.roblox.operations.push(...this.studioGateway.restorationOperations(s.roblox.selection.shareId));
-    return{conversations:[{id:'private',name:'Minha desenvolvedora',kind:'private'},{id:'coordinator-private',name:'Minha coordenadora',kind:'private'},{id:'general',name:'Sala da equipe',kind:'shared'}],jobs:s.jobs,decisions:s.decisions,team:s,roblox:s.roblox??{selection:null,operations:[],leases:[]},runtime:{status:account?.type==='chatgpt'&&this.worker?.status==='online'?'connected':'disconnected',active:this.worker?.active??0,phase:this.worker?.active?'As IAs estão colaborando pela central…':null,account},capabilities:{studioWrite:this.config.mode==='host'&&!!s.roblox?.selection?.testWrites,remote:true,distributedWrites:false,phase:'Equipe · análise e propostas no Studio da central'}};
+    return{conversations:[{id:'private',name:'Minha desenvolvedora',kind:'private'},{id:'coordinator-private',name:'Coordenadora da equipe',kind:'private'},{id:'general',name:'Sala da equipe',kind:'shared'}],jobs:s.jobs,decisions:s.decisions,team:s,roblox:s.roblox??{selection:null,operations:[],leases:[]},runtime:{status:account?.type==='chatgpt'&&this.worker?.status==='online'?'connected':'disconnected',active:this.worker?.active??0,phase:this.worker?.active?'As IAs estão colaborando pela central…':null,account},capabilities:{studioWrite:this.config.mode==='host'&&!!s.roblox?.selection?.testWrites,remote:true,distributedWrites:false,phase:'Equipe · análise e propostas no Studio da central'}};
   }
   async messages(conversation){if(!this.client)throw new AppError('Central indisponível.',503);return this.client.messages(conversation);}
   async chat(input){if(!this.client)throw new AppError('Central indisponível.',503);return this.client.chat(input.conversation,input.text,input.requestId);}
@@ -58,7 +58,8 @@ export class TeamController{
   async invite(){if(!this.hub)throw new AppError('Somente o servidor central cria convites.',403);return this.hub.database.invite();}
   async address(origin){if(!this.hub)throw new AppError('Somente a central define seu endereço.',403);origin=teamOrigin(origin);if(!origin.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');this.hub.setAdvertisedOrigin(origin);this.config.advertisedOrigin=origin;await this.persist();this.publish('state',{});return this.summary();}
   async revoke(memberId){if(!this.hub)throw new AppError('Somente o servidor central revoga acessos.',403);if(memberId===this.config.credentials.memberId)throw new AppError('Não revogue o computador servidor por esta ação.');this.hub.database.revoke(required(memberId,'Integrante'));this.hub.notify();this.publish('state',{});return {revoked:true};}
-  async decision(text){return this.client.request('/decisions',{body:{text}});}
+  async decision(input){return this.client.request('/decisions',{body:typeof input==='string'?{text:input}:input});}
+  async memoryHistory(id){return this.client.request('/memory/history?id='+encodeURIComponent(id));}
   hostStudio(){if(this.config?.mode!=='host'||!this.hub)throw new AppError('Somente o humano da central controla o Studio de referência e aplica alterações.',403);return this.hub.studio;}
   selectStudio(studio,options){return this.hostStudio().select(studio,options);}
   applyStudio(id,approval){return this.hostStudio().apply(id,approval);}

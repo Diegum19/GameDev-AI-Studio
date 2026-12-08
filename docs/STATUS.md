@@ -1,3 +1,17 @@
+# Continuidade — prévia 0.12
+
+## Seleção de modelo e esforço
+
+Implementação autorizada especificamente por Diego; as demais pendências foram apenas informadas. Configuração guiada e atalho na conversa permitem escolher modelo e esforço por desenvolvedora e por coordenadora. Cada PC configura sua desenvolvedora; só a central configura a única coordenadora. A ajuda usa a seleção da desenvolvedora local.
+
+Catálogo autenticado pelo Codex, validação de modelo/esforço, revisão otimista e armazenamento por jogo no banco protegido. Sem alteração de configuração global ou cópia de login. Turnos recebem modelo/esforço explícitos, mantêm histórico e preservam a seleção da tarefa em andamento. Preferências entram no portátil; modelos indisponíveis pedem nova escolha. Não há seletor de provedores externos nem delegação nativa automática nesta configuração.
+
+Validação: 172 testes convencionais aprovados, incluindo oito testes novos de catálogo, rejeições, revisão concorrente, persistência/isolamento, transmissão, tarefa em andamento, ajuda, consulta obrigatória, correlação e permissão humana/central. Prova nativa: 12 verificações, troca Sol/baixo → Astra/extra alto, confirmação do próprio Codex e histórico privado preservado. Interface Electron/DPAPI: dez verificações, catálogo/respostas explicitamente simulados, 720/1000/1440. Evidências privadas: .local/012-model-settings-native.json, 012-model-settings-ui.json e 012-tests-final.log. [Uso e limites](MODELS.md).
+
+Team Create/escrita publicada, recuperação de jogadores em produção e demais restrições da 0.11 permanecem como documentadas. Publicação, assinatura e testes de estabilidade/amigos continuam fora desta implementação, conforme Diego pediu.
+
+---
+
 # Continuidade — prévia 0.11
 
 ## Recuperação e edição avançadas

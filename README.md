@@ -2,8 +2,9 @@
 
 Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex oficial com login individual ChatGPT e proteção das alterações no Roblox Studio.
 
-## Prévia 0.11
+## Prévia 0.12
 
+- Escolha de modelo e esforço por IA, pelo catálogo da conta Codex: desenvolvedora local e coordenadora única configurada na central. Histórico preservado e mudanças para próximas tarefas. [Como usar](docs/MODELS.md).
 - Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
 - Consulta automática à coordenadora antes de cada tarefa, ajuda e retomada. Sala da equipe, chats privados separados, memória compartilhada com revisões e reservas temporárias com fila.
 - Leitura, criação e edição revisada de Script, LocalScript e ModuleScript; modelos, peças e outras classes permitidas por planos tipados. Scripts novos de servidor/cliente começam desativados. Nenhuma IA aplica alterações.

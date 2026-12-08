@@ -14,7 +14,7 @@ export const TEAM_TOOLS=[
   {name:'team_status',description:'Consulte disponibilidade e atividade das colegas (ociosa, trabalhando, ajudando ou offline) e decisões compartilhadas, sem conteúdo dos chats privados.',inputSchema:{type:'object',properties:{},additionalProperties:false}}
 ].map(t=>({...t,annotations:{readOnlyHint:t.name==='team_status',destructiveHint:false,openWorldHint:t.name!=='team_status',idempotentHint:true}}));
 
-export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFactory,secureFiles,onStatus=()=>{}}={}){
+export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFactory,secureFiles,modelPreferences,onStatus=()=>{}}={}){
   await mkdir(dataDir,{recursive:true});const boot=randomUUID();const abort=new AbortController();const client=new TeamClient({origin,...credentials,boot,signal:abort.signal});const localToken=secret(),helperToken=secret();let runtime,mainTask=null,helpTask=null,closing=false,status='connecting',loopPromise;
   const tasks=new Set();let delay=500,lastError=null;
   const setStatus=value=>{status=value;onStatus(value);};
@@ -31,7 +31,7 @@ export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFa
     {token:helperToken,tools:helperTools,call:(name,args)=>tools.studio(name,args,true)}
   ]);
   const factory=runtimeFactory??(options=>new TeamDeveloperRuntime(options));
-  try{runtime=factory({name,dataDir,secureFiles,gateway:{origin:server.origin,token:localToken,tools:mainTools.map(t=>t.name)},helperGateway:{origin:server.origin,token:helperToken,tools:helperTools.map(t=>t.name)},tools});await runtime.initialize?.();}
+  try{runtime=factory({name,dataDir,secureFiles,modelPreferences,gateway:{origin:server.origin,token:localToken,tools:mainTools.map(t=>t.name)},helperGateway:{origin:server.origin,token:helperToken,tools:helperTools.map(t=>t.name)},tools});await runtime.initialize?.();}
   catch(e){await runtime?.close();await server.close();throw e;}
   async function finish(task,result){
     await mkdir(resolve(dataDir,'results'),{recursive:true});

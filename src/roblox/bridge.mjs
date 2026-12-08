@@ -1,3 +1,4 @@
+import {fenceCode} from './fence.mjs';
 import {objectCode} from './objects.mjs';
 import {officialRobloxClient,mcpJson} from './stdio.mjs';
 import {catalogCode,readCode,casCode,collaborationCode,receiptCode} from './templates.mjs';
@@ -12,6 +13,8 @@ export class RobloxBridge{
   async read(studio,id,dataModel){const r=await this.execute(studio,readCode(id,dataModel));if(r.status==='rejected')throw new AppError(r.reason,409);return r;}
   async collaboration(studio,dataModel,id){return this.execute(studio,collaborationCode(dataModel,id));}
   async objects(studio,action,input){return this.execute(studio,objectCode(action,input));}
+  async assetLocation(studio,{assetId,version}){if(!/^[1-9][0-9]{0,19}$/.test(assetId??'')||version!==undefined&&!/^[1-9][0-9]{0,9}$/.test(version))throw new AppError('Asset inválido.');this.client??=officialRobloxClient();let r;try{r=await this.client.call('open_cloud_invoke',{studio_id:studio,method:'GET',endpoint:'/asset-delivery-api/v1/assetId/'+assetId+(version?'/version/'+version:''),scopes:['legacy-asset:manage']});}catch{throw new AppError('A leitura de assets precisa da permissão legacy-asset:manage neste Studio. Habilite-a nas permissões MCP do Assistente ou use uma chave temporária autorizada.',409);}const text=(r.content??[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');if(!/^GET [^\n]+ -> 200 OK/.test(text))throw new AppError('Roblox recusou a leitura autenticada do asset. Confira as permissões MCP de entrega de assets.',409);try{return JSON.parse(text.slice(text.indexOf('{')));}catch{throw new AppError('Resposta de entrega de asset inválida.',502);}}
+  async fence(studio,dataModel,rotate){return this.execute(studio,fenceCode(dataModel,rotate));}
   async receipt(studio,dataModel,id){return this.execute(studio,receiptCode(dataModel,id));}
   async compareAndSwap(studio,input){return this.execute(studio,casCode(input));}
   close(){this.client?.close();}

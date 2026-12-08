@@ -2,16 +2,16 @@
 
 Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex oficial com login individual ChatGPT e proteção das alterações no Roblox Studio.
 
-## Prévia 0.10
+## Prévia 0.11
 
 - Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
 - Consulta automática à coordenadora antes de cada tarefa, ajuda e retomada. Sala da equipe, chats privados separados, memória compartilhada com revisões e reservas temporárias com fila.
 - Leitura, criação e edição revisada de Script, LocalScript e ModuleScript; modelos, peças e outras classes permitidas por planos tipados. Scripts novos de servidor/cliente começam desativados. Nenhuma IA aplica alterações.
-- Identidade persistida no arquivo, associação humana entre sessões, histórico/restauração por nova proposta, proteção de recursos, AST Luau e comprovante nativo para reconciliar operações concluídas sem reenviar.
-- Jogos isolados, dados cifrados com chave protegida pelo Windows, pacote portátil com senha, backups integrais do arquivo salvo e anexos externos. Exportação de DataStore somente leitura preparada, ainda sem validação de credencial real.
+- Identidade persistida no arquivo, associação humana entre sessões, histórico/restauração por nova proposta, proteção de recursos, AST Luau com grafo/ciclos, movimentação e restauração de propriedades; comprovante nativo e recuperação humana com barreira de término, sem reenviar.
+- Jogos isolados, dados cifrados com chave protegida pelo Windows, pacote portátil com senha, backups integrais do arquivo salvo e anexos externos. Captura autenticada de DataStores pelo Studio, inventário/download automático de assets e pastas externas com relatório de cobertura.
 - Instalador com Codex 0.172.0 e analisador Luau 0.749 oficiais verificados. Atualização automática preparada com assinatura obrigatória; assinatura comercial ainda indisponível, portanto instalação automática bloqueada.
 
-O lugar publicado/Team Create continua somente leitura. Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. A prévia não é o produto completo. [Critérios restantes](docs/READINESS.md).
+O lugar publicado/Team Create continua somente leitura. Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. As validações independentes continuam pendentes. [Critérios restantes](docs/READINESS.md).
 
 ## Instalar e começar
 
@@ -29,7 +29,7 @@ Um PC cria a central em **Equipe e conexão**. Os outros entram pelo endereço H
 
 Dados do desktop ficam em %APPDATA%/gamedev-ai-studio/data. Atualizações preservam essa pasta. Em **Seus jogos**, exporte um pacote com senha antes de trocar de PC. Em **Backups e versões**, guarde arquivos salvos .rbxl/.rbxlx e anexos. Nenhuma recuperação substitui silenciosamente o original.
 
-[Editor e proteções](docs/ADVANCED_EDITING.md) · [Recuperação portátil](docs/PORTABLE_RECOVERY.md) · [Equipe](docs/COORDINATION.md) · [Configuração e segurança](docs/SETUP_SECURITY.md).
+[Novidades e limites da 0.11](docs/RECOVERY_ADVANCED_011.md) · [Editor e proteções](docs/ADVANCED_EDITING.md) · [Recuperação portátil](docs/PORTABLE_RECOVERY.md) · [Equipe](docs/COORDINATION.md) · [Configuração e segurança](docs/SETUP_SECURITY.md).
 
 ## Desenvolvimento
 

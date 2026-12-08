@@ -1,3 +1,27 @@
+# Continuidade — prévia 0.11
+
+## Recuperação e edição avançadas
+
+Diego assumiu distribuição/publicação, uso prolongado e teste com os amigos. Não há certificado de assinatura disponível. Esta etapa não publica Release nem instala sobre o perfil real.
+
+Captura de DataStores pelo login do Studio, sem chave copiada, enumeração dos DataStores padrão/todos os escopos, ordered explícitos, valores/versões/metadados e relatórios de cobertura parcial. Arquivos externos: inventário de propriedades/candidatos literais, download oficial autenticado pelo MCP ou chave temporária opcional, CDN restrita, cofre/manifestos e pasta selecionada em lote. O arquivo publicado salvo também pode entrar automaticamente no cofre de lugares. Sem escrita em jogadores, uploads ou publicação de assets.
+
+Editor ampliado para 39 classes, tipos de interface, enums, referências de instâncias e cores normalizadas. Movimentação confere destino/colisões/ciclos e impacto; restauração de propriedades gera nova proposta sem trocar fontes/filhos. AST resolve constantes/tabelas/índices e apresenta grafo/ciclos/incertezas. Duplicação de GUID com maiúsculas não contorna unicidade.
+
+Protocolo nativo registra todos os despachos novos e espera o fim da chamada completa. Recuperação humana sem comprovante encerra a geração, exige barreira vazia, leitura, revisão e nova barreira/leitura. Cria estado observado auditado e libera a reserva sem reenvio ou falsa atribuição de execução. Legado sem rastreamento e VM diferente conservam bloqueio. Publicados/Team Create continuam somente leitura.
+
+## Evidências da 0.11
+
+164 testes convencionais passaram, incluindo invariantes de reservas, privacidade, correlação, persistência e portabilidade de manifestos/arquivos. Studio oficial: 20 verificações reais de tipos, referências, movimentação, restauração de propriedades, clone com GUID em maiúsculas, resposta/recibo perdidos e barreira durante despacho nativo atrasado. Fixtures locais removidas, nenhum jogo real alterado.
+
+Roblox autenticado: enumeração real vazia e GetAsync sem valor no laboratório privado; não se afirma recuperação de jogadores preenchidos. Entrega/download real de 70.838 bytes do arquivo do laboratório, hash e recuperação do cofre, captura automática com OAuth do MCP e entrada no cofre de lugares. Não foi fornecida chave API real; o caminho alternativo usa testes HTTP controlados.
+
+Electron/DPAPI: 13 verificações de novos fluxos, chave temporária limpa em falha, revisão humana sem reenvio e larguras 720/1000/1440; Studio e dados explicitamente simulados nessa prova. Evidências: .local/011-tests-final.log, 011-native-recovery-advanced.json, 011-recovery-advanced-ui.json, 011-asset-delivery-real.json. [Procedimento e limites](RECOVERY_ADVANCED_011.md).
+
+Limites continuam explícitos: cobertura de referências conhecidas, dados que mudam durante captura, ordered explícitos, operações antigas não rastreadas, classes/propriedades fora da lista, sem exclusão destrutiva nem restauração automática sobre jogadores em produção. São limites de segurança/escopo, não integrações simuladas apresentadas como completas.
+
+---
+
 # Continuidade — prévia 0.10
 
 ## Interface, edição e recuperação

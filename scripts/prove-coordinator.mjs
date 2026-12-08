@@ -13,9 +13,9 @@ try{
  const job=app.store.db.prepare('SELECT * FROM jobs WHERE id=?').get(id),decision=app.store.memory.list().find(d=>d.text.includes(marker));
  report.checks.push({name:'turno real da coordenadora concluiu',ok:job.status==='completed'});
  report.checks.push({name:'memory_write real persistiu decisão com autoria e revisão',ok:decision?.author==='Coordenadora da equipe'&&decision.revision===1});
- report.checks.push({name:'coordenadora usa só catálogo, leitura e memória guardados',ok:app.orchestrator.coordinator.gateway.tools.length===4&&app.orchestrator.coordinator.gateway.tools.includes('memory_write')});
+ report.checks.push({name:'coordenadora usa só catálogo, leitura e memória guardados',ok:app.orchestrator.coordinator.gateway.tools.length===5&&app.orchestrator.coordinator.gateway.tools.includes('memory_write')});
  report.answer=app.store.messages('general').at(-1)?.text;report.toolCalls=toolCalls;
  report.inventory=app.orchestrator.coordinator.client?.inventorySummary??app.orchestrator.coordinator.inventorySummary;
  if(report.checks.some(c=>!c.ok))throw new Error(job.error??'Prova real de memória não passou.');
 }catch(e){report.error=e.message;process.exitCode=1;}
-finally{await app.close();await writeFile('.local/coordinator-real-proof-09.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}
+finally{await app.close();await writeFile('.local/coordinator-real-proof-010.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}

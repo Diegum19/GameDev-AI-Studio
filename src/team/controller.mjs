@@ -28,6 +28,7 @@ export class TeamController{
   async open(){
     if(!['host','developer'].includes(this.config?.mode))throw new AppError('Conexão de equipe não recuperada. Preserve os dados deste perfil.',409);
     if(this.config.mode==='host'&&!this.hub)this.hub=await startTeamHub({dataDir:resolve(this.dataDir,'central'),port:this.config.port,advertisedOrigin:this.config.advertisedOrigin,coordinator:this.coordinator,studioGateway:this.studioGateway,secureFiles:this.secureFiles});
+    if(this.config.mode==='host'){this.config.origin=this.hub.origin;this.config.port=Number(new URL(this.hub.origin).port);await this.persist();}
     await this.openWorker();
   }
   async openWorker(){

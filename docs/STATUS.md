@@ -1,3 +1,39 @@
+# Continuidade — prévia 0.10
+
+## Interface, edição e recuperação
+
+Interface revisada em 08/12/2026: nova hierarquia visual, superfícies/temas, guia rápido e navegação separada em Conexão e reservas, Código, Objetos, Revisões e Testes. Resumo humano de planos de objetos, detalhes técnicos recolhidos, atualização manual acessível e configuração automática oculta quando falta assinatura. A desenvolvedora continua consultando a única coordenadora automaticamente antes de tarefa/ajuda/retomada.
+
+Editor: Script, LocalScript e ModuleScript; criação tipada de árvore de objetos/modelos, scripts novos de servidor/cliente desativados, comparação completa de propriedades/filhos/fonte e reserva do DataModel. Coordenadora/apoio só leem objetos. Propostas estruturais exigem consulta, leitura própria e reserva exclusiva @structure. Revogação/queda invalida revisão. Escrita publicada/Team Create permanece bloqueada.
+
+UUID e namespace do projeto persistem no arquivo. Associação entre sessões é confirmação humana de identidade única; não remapeia por nome nem promete identidade imutável. Proteções/histórico/bloqueios seguem aliases confirmados; CAS confere atributos e unicidade. AST Luau 0.749 oficial verificado analisa sintaxe, aliases/caminhos e contratos estáticos; referências dinâmicas continuam limitadas.
+
+Comprovantes nativos vinculados a operação/token/geração/sessão permitem reconciliar código e árvore concluídos sem reenviar. Prova ausente, adulterada, parcial ou perdida com a VM mantém bloqueio; uma simples leitura não o libera. Recibos ficam limitados aos 128 últimos despachos da VM. [Escopo e reprodução](ADVANCED_EDITING.md).
+
+Recuperação portátil .gdas com senha, scrypt e AES-GCM, limite 256 MiB e dados-only/schemas confiáveis. Importa como novo espaço com nova chave DPAPI, renova credenciais da central, revoga integrantes/convites antigos, encerra sessões/tarefas e preserva incertezas. Cofre de anexos externos/JSON até 64 MiB e exportação Open Cloud de um escopo somente leitura, sem guardar chave. Open Cloud ainda sem prova com credencial real; não há restauração de jogadores em produção ou cobertura automática de todos os assets/DataStores. [Detalhes](PORTABLE_RECOVERY.md).
+
+## Evidências da 0.10
+
+154 testes convencionais passaram. Electron: 51 verificações do workspace e prova de configuração/proteção em 720/1000/1440, temas e renderer sem erros. IA/Studio/rede física dessa prova são simulados. Native Studio: 20 verificações de criação, três tipos de script, CAS, identidade, scripts desativados e reconciliação de fonte/árvore após perda de resposta injetada depois da execução real. Arquivo binário foi salvo e reaberto em outro DataModel: cinco verificações de identidade, histórico após confirmação e restauração auditada passaram.
+
+DPAPI/Electron reais: sete verificações de recuperação entre raízes/chaves no mesmo usuário Windows, mensagem/correlação/memória, anexo JSON, arquivo nativo de 96.083 bytes e reabertura. Outro usuário Windows foi simulado nos testes convencionais, não validado fisicamente. Quatro papéis Codex reais e Studio local real passaram em três processos pelo mesmo login: 12 verificações, três propostas sequenciais, duas ajudas, retorno privado, aprovação idempotente e fixture restaurada. Inventários reais 8/6/3 (principal/coordenadora/apoio), sem aplicar pelas IAs.
+
+Carga local cifrada: uma execução de 180.134 ms completou 1.092 tarefas e 109 repetições, outra de 180.225 ms completou 1.047 tarefas e 105 repetições. Ambas alternaram 1/2/3 desenvolvedoras e reiniciaram a central uma vez, sem duplicação ou vazamento observado. Na segunda, após coleta, heap 12.946.296 bytes (crescimento 5.008.640) e RSS 207.667.200 bytes (crescimento 149.123.072). Carga preserva histórico e aloca buffers/checkpoints; isso não é prova de ausência de vazamentos em dias de uso.
+
+Executável empacotado abriu e reiniciou cópia isolada do perfil de teste 0.9: identidade, mensagem privada/correlação, nome, dois relatórios e backup de 67.989 bytes/cópia preservados. DPAPI e login ChatGPT reais, ferramentas 8/6/3 e escrita desativada. 65 arquivos do ASAR conferiram com fontes/avisos e Luau/updater estão incluídos. Não foi instalado sobre o perfil real.
+
+Evidências privadas: 010-tests-final.log, workspace-ui-proof-010.json, setup-ui-proof-010.json, 010-native-advanced-proof.json, 010-native-identity-roundtrip.json, 010-portable-windows-proof.json, team-roblox-real-proof-010.json, 010-stability-proof.json, 010-package-proof.json e 010-migration-proof.json. Relatório Team Create da sessão publicada continua platformValidated=false/distributedWrites=false. Nenhum jogo real nem configuração global foi alterado.
+
+## Distribuição
+
+Release 0.9 publicada e conferida: https://github.com/Diegum19/GameDev-AI-Studio/releases/tag/v0.9.0. Repositório privado, target 178948108383c2cfdd822ef7926d2749ed209e04; instalador 287.358.920 bytes, digest SHA-256 24ed85fa91a371d63c447857970c1f72188b0bd3d165a2b6c4eff93c224326b6 coincide com o local.
+
+Pipeline de assinatura e atualizador electron-updater 6.8.11 preparados. Conferem Authenticode do mesmo publicador antes do download aprovado/instalação, e novamente antes de instalar; guardam acesso individual ao GitHub protegido e fora do portátil. Sem certificado disponível, download/instalação automáticos ficam bloqueados. Não foi criado certificado artificial. Atualização manual preserva o perfil.
+
+[Critérios externos restantes](READINESS.md): teste dos amigos/Team Create independente, assinatura real, Open Cloud com credencial real e uso prolongado. Simulações não habilitam escrita cloud.
+
+---
+
 # Continuidade — prévia 0.9
 
 ## Interface, coordenadora única e fila de recursos

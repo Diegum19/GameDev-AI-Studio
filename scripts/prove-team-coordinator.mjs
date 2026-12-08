@@ -23,4 +23,4 @@ try{
  report.checks.push({name:'nenhuma escrita no Studio',ok:bridge.calls===0});report.tools=hub.coordinator.client.gateway.tools;report.error=task.error??null;
  if(report.checks.some(c=>!c.ok))throw new Error(report.error??'Prova da coordenadora de equipe não passou.');
 }catch(e){report.error=e.message;process.exitCode=1;}
-finally{await worker?.close();await hub?.close();store.close();await writeFile('.local/team-coordinator-real-proof-09.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}
+finally{await worker?.close();await hub?.close();store.close();await writeFile('.local/team-coordinator-real-proof-010.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}

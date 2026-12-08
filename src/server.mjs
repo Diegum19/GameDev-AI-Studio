@@ -1,3 +1,5 @@
+import {Attachments,MAX_ATTACHMENT,exportDataStore} from './attachments.mjs';
+import {ObjectEditor,objectHash} from './roblox/objects.mjs';
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual, randomUUID } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -25,8 +27,10 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   };
   const orchestrator=new Orchestrator(store,dataDir,publish,client);
   const roblox=new RobloxGateway(store,{bridge:robloxBridge,publish});
+  const objects=new ObjectEditor(store,roblox);
   const collaboration=new CollaborationLab(store,roblox);const editor=new AdvancedEditor(store,roblox,{secureFiles,dataDir});
   const backups=new PlaceBackups(store,dataDir,secureFiles);try{await backups.initialize();}catch(e){await backups.close();await orchestrator.close();roblox.close();store.close();throw e;}
+  const attachments=new Attachments(store,dataDir,secureFiles);await attachments.initialize();
   const team=new TeamController({dataDir,publish,runtimeFactory:teamRuntimeFactory,coordinator:teamCoordinator,studioGateway:roblox});team.secureFiles=secureFiles;
   const agentTokens=new Map([[randomBytes(32).toString('hex'),'developer-local'],[randomBytes(32).toString('hex'),'coordinator-local']]);
   let origin,closingRequest=false,inFlight=0;
@@ -68,7 +72,15 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
           throw new AppError('Ação de equipe indisponível.',404);
         }
         if(team.enabled&&url.pathname==='/api/roblox/propose')throw new AppError('No modo equipe, a desenvolvedora propõe após consultar a coordenadora e ler o script. Revise a proposta no histórico.',403);
-        if(url.pathname.startsWith('/api/backups/')){
+        if(url.pathname.startsWith('/api/attachments/')){
+ if(team.enabled&&team.config?.mode!=='host')throw new AppError('Somente o humano da central acessa anexos.',403);
+ if(req.method==='GET'&&url.pathname==='/api/attachments/list')return json(res,200,attachments.list());
+ if(req.method==='POST'&&url.pathname==='/api/attachments/import'){if(req.headers['content-type']!=='application/octet-stream')throw new AppError('Envie um arquivo.',415);const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>MAX_ATTACHMENT)throw new AppError('Anexo excede 64 MiB.',413);chunks.push(chunk);}return json(res,201,await attachments.import({id:url.searchParams.get('id'),name:url.searchParams.get('name'),kind:url.searchParams.get('kind'),bytes:Buffer.concat(chunks)}));}
+ if(req.method==='POST'&&url.pathname==='/api/attachments/datastore'){const input=strict(await body(req),['universeId','dataStore','scope','apiKey']);const exported=await exportDataStore(input);return json(res,201,await attachments.import({name:'DataStore-'+Date.now()+'.json',kind:'player-export',...exported}));}
+ if(req.method==='GET'&&url.pathname==='/api/attachments/download'){const file=await attachments.download(url.searchParams.get('id'));res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(file.bytes);return;}
+ throw new AppError('Ação de anexo indisponível.',404);
+}
+if(url.pathname.startsWith('/api/backups/')){
           if(team.enabled&&team.config?.mode!=='host')throw new AppError('Somente o humano da central acessa este cofre de backups.',403);
           if(req.method==='GET'&&url.pathname==='/api/backups/list')return json(res,200,backups.list());
           if(req.method==='POST'&&url.pathname==='/api/backups/import'){if(req.headers['content-type']!=='application/octet-stream')throw new AppError('Envie um arquivo de lugar.',415);const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>MAX_PLACE_BYTES)throw new AppError('Arquivo excede 128 MiB.',413);chunks.push(chunk);}const result=await backups.import({id:url.searchParams.get('id'),name:url.searchParams.get('name'),bytes:Buffer.concat(chunks)});return json(res,201,result);}
@@ -77,6 +89,8 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
           if(req.method==='GET'&&url.pathname==='/api/backups/download'){const id=url.searchParams.get('id'),file=await backups.download(id);res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Disposition':`attachment; filename="GameDev-restored-${id}.${file.format}"`});res.end(file.bytes);return;}
           throw new AppError('Ação de backup indisponível.',404);
         }
+        if(url.pathname.startsWith('/api/objects/')){if(team.enabled)team.hostStudio().ready();const id=url.searchParams.get('id');if(req.method==='GET'&&url.pathname==='/api/objects/catalog')return json(res,200,await objects.catalog());if(req.method==='GET'&&url.pathname==='/api/objects/read'){const result=await objects.read(id);return json(res,200,{...result,hash:objectHash(result)});}if(req.method==='POST'&&url.pathname==='/api/objects/propose')return json(res,201,await objects.propose(strict(await body(req),['plan','expectedHash','task','requestId'])));if(req.method==='GET'&&url.pathname==='/api/objects/operation')return json(res,200,objects.detail(id));if(req.method==='POST'&&url.pathname==='/api/objects/apply'){const input=strict(await body(req),['id']);return json(res,200,await (team.enabled&&objects.detail(input.id).metadata.team?team.hostStudio().apply(required(input.id,'Proposta')):objects.apply(required(input.id,'Proposta'))));}throw new AppError('Ação de objeto indisponível.',404);}
+        if(req.method==='POST'&&url.pathname==='/api/identity/bind'){if(team.enabled)team.hostStudio().ready();const input=strict(await body(req),['id','expectedHash']);return json(res,200,await roblox.identities.bind(input.id,input.expectedHash));}
         if(url.pathname.startsWith('/api/editor/')){if(team.enabled)team.hostStudio().ready();const id=url.searchParams.get('id');if(req.method==='GET'&&url.pathname==='/api/editor/draft')return json(res,200,await editor.draft(id));if(req.method==='POST'&&url.pathname==='/api/editor/draft')return json(res,200,await editor.saveDraft(strict(await body(req),['id','source','baseHash','revision'])));if(req.method==='POST'&&url.pathname==='/api/editor/protection')return json(res,200,await editor.protect(strict(await body(req),['id','protected','reason','symbols'])));if(req.method==='GET'&&url.pathname==='/api/editor/analyze')return json(res,200,await editor.analyze(id));throw new AppError('Ação de edição indisponível.',404);}
         if(req.method==='GET'&&url.pathname==='/api/roblox/versions'){if(team.enabled)team.hostStudio().ready();return json(res,200,roblox.history(url.searchParams.get('id')));}
         if(req.method==='POST'&&url.pathname==='/api/roblox/restore-version'){const input=strict(await body(req),['id','versionId','expectedHash','requestId','reason']);const operation=team.enabled?await team.hostStudio().prepareRestore(input):await roblox.prepareRestore(input);publish('state',{});return json(res,201,operation);}
@@ -97,6 +111,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
         if(req.method==='POST' && url.pathname==='/api/roblox/propose')return json(res,201,await roblox.propose(await body(req)));
         if(req.method==='POST'&&url.pathname==='/api/roblox/dismiss'){const input=await body(req);if(!team.enabled)throw new AppError('Descarte da fila exige a central da equipe.',409);return json(res,200,team.hostStudio().dismiss(required(input.id,'Proposta')));}
         if(req.method==='POST' && url.pathname==='/api/roblox/apply'){const input=await body(req);return json(res,200,team.enabled?await team.applyStudio(required(input.id,'Proposta'),input.approval):await roblox.apply(required(input.id,'Proposta'),undefined,input.approval));}
+        if(req.method==='POST'&&url.pathname==='/api/roblox/reconcile'){const input=strict(await body(req),['id']);return json(res,200,team.enabled?await team.hostStudio().reconcile(input.id):await roblox.reconcile(input.id));}
         if(req.method==='POST' && url.pathname==='/api/roblox/inspect-uncertain'){const input=await body(req);if(team.enabled){team.hostStudio();const op=roblox.detail(required(input.id,'Proposta'));if(op.owner==='human-central'&&op.metadata.restore?.actor==='human')return json(res,200,await roblox.inspectUncertain(input.id));}return json(res,200,team.enabled?await team.inspectStudio(required(input.id,'Proposta')):await roblox.inspectUncertain(required(input.id,'Proposta')));}
         if(req.method==='GET' && url.pathname==='/api/messages')return json(res,200,team.enabled?await team.messages(url.searchParams.get('conversation')):store.messages(url.searchParams.get('conversation')));
         if(req.method==='GET' && url.pathname==='/api/events'){
@@ -119,7 +134,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
         }
         throw new AppError('Recurso indisponível.',404);
       }
-      const allowed=new Map([['/','index.html'],['/app.js','app.js'],['/style.css','style.css'],['/roblox.css','roblox.css'],['/team.js','team.js'],['/team.css','team.css'],['/collaboration.js','collaboration.js'],['/dashboard.js','dashboard.js'],['/dashboard.css','dashboard.css'],['/recovery.js','recovery.js'],['/recovery.css','recovery.css'],['/setup.js','setup.js'],['/setup.css','setup.css'],['/desktop.css','desktop.css'],['/editor.js','editor.js']]);
+      const allowed=new Map([['/','index.html'],['/app.js','app.js'],['/style.css','style.css'],['/roblox.css','roblox.css'],['/team.js','team.js'],['/team.css','team.css'],['/collaboration.js','collaboration.js'],['/dashboard.js','dashboard.js'],['/dashboard.css','dashboard.css'],['/recovery.js','recovery.js'],['/recovery.css','recovery.css'],['/setup.js','setup.js'],['/setup.css','setup.css'],['/desktop.css','desktop.css'],['/editor.js','editor.js'],['/attachments.js','attachments.js'],['/workspace.js','workspace.js'],['/modern.css','modern.css']]);
       if(req.method!=='GET' || !allowed.has(url.pathname))throw new AppError('Página não encontrada.',404);
       const file=allowed.get(url.pathname);
       res.writeHead(200,{'Content-Type':file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
@@ -132,7 +147,7 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   orchestrator.configureGateway?.(origin,agentTokens);
   await team.restore();
   let closing;
-  return {security:{filesEncrypted:!!secureFiles,databaseEncrypted:!!secureFiles,managed},assertIdle(){if(inFlight||orchestrator.active||orchestrator.queues.size||team.worker?.active||backups.pending.size||store.db.prepare("SELECT 1 FROM write_operations WHERE status='applying'").get()||team.hub?.database.db.prepare("SELECT 1 FROM tasks WHERE status IN ('queued','running','waiting-resource')").get())throw new AppError('Aguarde as tarefas, requisições e aplicações terminarem antes de trocar de jogo.',409);},suspend(){this.assertIdle();closingRequest=true;team.hub?.pause();},resume(){if(!closing){closingRequest=false;team.hub?.resume();}},server,store,orchestrator,roblox,team,collaboration,backups,editor,url:`${origin}/#${token}`,origin,token,close(){return closing??= (async()=>{closingRequest=true;for(const s of streams)s.end();const closed=new Promise(r=>server.close(r));await team.close();await orchestrator.close();roblox.close();await closed;await backups.close();store.close();})();}};
+  return {security:{filesEncrypted:!!secureFiles,databaseEncrypted:!!secureFiles,managed},assertIdle(){if(inFlight||orchestrator.active||orchestrator.queues.size||team.worker?.active||backups.pending.size||attachments.pending.size||store.db.prepare("SELECT 1 FROM write_operations WHERE status='applying'").get()||team.hub?.database.db.prepare("SELECT 1 FROM tasks WHERE status IN ('queued','running','waiting-resource')").get())throw new AppError('Aguarde as tarefas, requisições e aplicações terminarem antes de trocar de jogo.',409);},suspend(){this.assertIdle();closingRequest=true;team.hub?.pause();},resume(){if(!closing){closingRequest=false;team.hub?.resume();}},server,store,orchestrator,roblox,team,collaboration,backups,editor,objects,attachments,url:`${origin}/#${token}`,origin,token,close(){return closing??= (async()=>{closingRequest=true;for(const s of streams)s.end();const closed=new Promise(r=>server.close(r));await team.close();await orchestrator.close();roblox.close();await closed;await backups.close();await attachments.close();store.close();})();}};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const service=await startServer({port:process.env.PORT?Number(process.env.PORT):0});

@@ -1,3 +1,4 @@
+import {ObjectEditor,objectHash} from '../roblox/objects.mjs';
 import {WorkQueue} from './work-queue.mjs';
 import {randomUUID} from 'node:crypto';
 import {AppError,required} from '../errors.mjs';
@@ -6,22 +7,22 @@ import {digest} from './database.mjs';
 import {validToolArgs} from '../guard-mcp.mjs';
 
 export function teamStudioTools(role='developer'){
-  return ROBLOX_TOOLS.filter(t=>t.name.startsWith('studio_')&&(role==='developer'||t.name!=='studio_propose')).map(t=>{
+  return ROBLOX_TOOLS.filter(t=>t.name.startsWith('studio_')&&(role==='developer'||!['studio_propose','studio_object_propose'].includes(t.name))).map(t=>{
     const properties={...t.inputSchema.properties};if(t.name!=='studio_catalog')properties.shareId={type:'string',description:'Sessão compartilhada retornada por studio_catalog',maxLength:100};
-    return {...t,description:t.description+' Usa somente o Studio de referência compartilhado pela central.',inputSchema:{type:'object',properties,required:Object.keys(properties),additionalProperties:false},annotations:{readOnlyHint:t.name!=='studio_propose',destructiveHint:false,openWorldHint:false,idempotentHint:true}};
+    return {...t,description:t.description+' Usa somente o Studio de referência compartilhado pela central.',inputSchema:{type:'object',properties,required:Object.keys(properties),additionalProperties:false},annotations:{readOnlyHint:!['studio_propose','studio_object_propose'].includes(t.name),destructiveHint:false,openWorldHint:false,idempotentHint:true}};
   });
 }
 
 export class TeamStudio{
   constructor(database,gateway,notify=()=>{}){
     this.database=database;this.gateway=gateway;this.notify=notify;this.share=null;this.selecting=false;this.applying=0;this.pendingApplies=new Set();this.stopping=false;
-    this.work=new WorkQueue(this);
+    this.objects=gateway?(gateway.objectEditor??new ObjectEditor(gateway.store,gateway)):null;this.work=new WorkQueue(this);
     database.db.exec('CREATE TABLE IF NOT EXISTS studio_reads(member TEXT NOT NULL,task TEXT NOT NULL,boot TEXT NOT NULL,generation INTEGER NOT NULL,share TEXT NOT NULL,script TEXT NOT NULL,hash TEXT NOT NULL,PRIMARY KEY(member,task,share,script))');
     database.db.exec('CREATE TABLE IF NOT EXISTS studio_events(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,task TEXT,share TEXT NOT NULL,tool TEXT NOT NULL,script TEXT,hash TEXT,operation TEXT,created INTEGER NOT NULL)');
   }
   async reserve(args,context){
     if(!context?.shared||!context.task||context.task.kind!=='main')throw new AppError('Reservas automáticas exigem uma consulta ativa da desenvolvedora.',403);
-    context.assert();this.ready(args.shareId);const catalog=await this.catalog();context.assert();
+    context.assert();this.ready(args.shareId);if(args.ids==='@structure')return this.work.request(context,args.shareId,'Estrutura do lugar',[{id:'@structure',path:'*'}],args.requestId);const catalog=await this.catalog();context.assert();
     const ids=[...new Set(args.ids.split(',').map(x=>x.trim()).filter(Boolean))];if(!ids.length||ids.length>20)throw new AppError('Escolha de 1 a 20 scripts reais.');
     const items=ids.map(id=>catalog.items.find(i=>i.id===id));if(items.some(i=>!i))throw new AppError('Recurso não encontrado no catálogo atual.',409);
     return this.work.request(context,args.shareId,args.label,items,args.requestId);
@@ -56,9 +57,16 @@ export class TeamStudio{
     return {...result,shareId:share.id};
   }
   async call(name,args,context){
-    if(!['studio_catalog','studio_read','studio_propose'].includes(name))throw new AppError('Ferramenta Roblox não permitida.',403);
+    if(!['studio_catalog','studio_read','studio_propose','studio_objects','studio_object_propose'].includes(name))throw new AppError('Ferramenta Roblox não permitida.',403);
     if(!validToolArgs(teamStudioTools(context?'developer':'coordinator').find(t=>t.name===name),args))throw new AppError('Ferramenta ou argumentos não permitidos.',403);
-    if(context)this.coordinated(context.member,context.boot,context.taskId,{proposal:name==='studio_propose'});
+    if(context)this.coordinated(context.member,context.boot,context.taskId,{proposal:['studio_propose','studio_object_propose'].includes(name)});
+    if(name==='studio_objects'){
+      this.ready(args.shareId);let result;if(args.action==='catalog')result=await this.objects.catalog();else if(args.action==='read'){result=await this.objects.read(args.id);if(context){const task=this.coordinated(context.member,context.boot,context.taskId);this.database.db.prepare('INSERT OR REPLACE INTO studio_reads VALUES (?,?,?,?,?,?,?)').run(context.member.id,task.id,context.boot,task.generation,args.shareId,'object:'+args.id,objectHash(result));}result={...result,hash:objectHash(result)};}else throw new AppError('Consulta de objeto inválida.');this.ready(args.shareId);if(context)this.coordinated(context.member,context.boot,context.taskId);return{...result,shareId:args.shareId};
+    }
+    if(name==='studio_object_propose'){
+      if(!context)throw new AppError('Coordenadora não propõe.',403);this.ready(args.shareId);const {member,boot,taskId}=context,task=this.coordinated(member,boot,taskId,{proposal:true}),plan=JSON.parse(args.plan),target=plan.kind==='create'?plan.parentId:plan.id,receipt=this.database.db.prepare('SELECT * FROM studio_reads WHERE member=? AND task=? AND share=? AND script=?').get(member.id,task.id,args.shareId,'object:'+target);if(!receipt||receipt.boot!==boot||receipt.generation!==task.generation||receipt.hash!==args.expectedHash)throw new AppError('Leia o objeto nesta tarefa antes de propor.',409);
+      const reservation=this.work.request({member,boot,task},args.shareId,'Estrutura do lugar',[{id:'@structure',path:'*'}],'object:'+args.requestId);if(reservation.waiting)return{waiting:true,reservation};const assert=()=>{this.ready(args.shareId);this.coordinated(member,boot,taskId,{proposal:true});this.work.assert(reservation.id,taskId,args.shareId,'@structure');};assert();const binding={workId:reservation.id,structure:true,memberId:member.id,name:member.name,boot,generation:task.generation,taskId,shareId:args.shareId};const op=await this.objects.propose({...args,plan,requestId:'team-'+digest(member.id+':'+args.requestId)},'team-developer:'+member.id,{team:binding,assert});this.changed();return op;
+    }
     if(name==='studio_catalog'){const result=await this.catalog();if(context)this.coordinated(context.member,context.boot,context.taskId);this.audit(name,result,context);return result;}
     if(name==='studio_read'){const result=await this.read(args,context);this.audit(name,result,context);return result;}
     if(!context)throw new AppError('Coordenadora e humanos não propõem por esta rota.',403);
@@ -85,7 +93,7 @@ export class TeamStudio{
   }
   assertReview(op){
     const b=op.metadata.team;this.ready(b.shareId);
-    if(b.workId)this.work.assert(b.workId,b.taskId,b.shareId,op.metadata.id);
+    if(b.workId)this.work.assert(b.workId,b.taskId,b.shareId,b.structure?'@structure':op.metadata.id);
     const member=this.database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(b.memberId),task=this.database.db.prepare('SELECT * FROM tasks WHERE id=?').get(b.taskId);
     if(!member||member.boot!==b.boot||member.generation!==b.generation||member.seen<=0||this.database.clock()-member.seen>=45000||!task||task.owner!==member.id||task.boot!==b.boot||task.generation!==b.generation||!['running','completed'].includes(task.status))throw new AppError('Autor ou tarefa deixou de ser válido. Solicite nova proposta.',409);
   }
@@ -100,6 +108,7 @@ export class TeamStudio{
     finally{this.applying--;this.work.reconcile();this.changed();}
   }
   dismiss(id){const op=this.detail(id);if(op.status!=='prepared')throw new AppError('Só uma proposta ainda não enviada pode ser descartada.',409);this.gateway.store.db.prepare("UPDATE write_operations SET status='rejected',error='Descartada pelo humano da central.' WHERE id=? AND status='prepared'").run(id);this.work.reconcile();this.changed();return this.detail(id);}
+  async reconcile(id){this.detail(id);const result=await this.gateway.reconcile(id);this.work.reconcile();this.changed();return result;}
   async inspect(id){this.detail(id);return this.gateway.inspectUncertain(id);}
   prepareRestore(input){const share=this.ready();return this.gateway.prepareRestore(input,{shareId:share.id,assert:()=>this.ready(share.id)});}
   async stop(){this.stopping=true;await Promise.allSettled([...this.pendingApplies]);}

@@ -1,66 +1,35 @@
 # GameDev AI Studio
 
-Aplicativo Windows em desenvolvimento para três pessoas e quatro IAs construírem jogos juntas. Base: Codex App Server oficial, interface própria em português e coordenação persistente.
+Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex oficial com login individual ChatGPT e proteção das alterações no Roblox Studio.
 
-## Prévia 0.9
+## Prévia 0.10
 
-- Uma única coordenadora para toda a equipe; o chat privado conversa com essa mesma coordenadora. Ela consulta o Studio sem alterar o jogo e pode manter a memória compartilhada automaticamente.
-- Memória com autoria, revisões, histórico, edição otimista e atualização comum para os integrantes. Chats privados não publicam decisões automaticamente.
-- Fila temporária por sistema e scripts: quem aguarda retoma com nova consulta e leitura. Propostas e resultados incertos continuam sujeitos às proteções de escrita.
-- Interface com altura de aplicativo, listas internas, tarefas com pedidos reais e filtros. Removidos Desenvolvimento e os textos repetitivos do painel. Equipe, conversas, recursos e backups revisados.
-- [Funcionamento, limites e reprodução](docs/COORDINATION.md). Instalador local: dist/GameDev AI Studio Setup 0.9.0.exe. Atualização manual preserva o perfil.
+- Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
+- Consulta automática à coordenadora antes de cada tarefa, ajuda e retomada. Sala da equipe, chats privados separados, memória compartilhada com revisões e reservas temporárias com fila.
+- Leitura, criação e edição revisada de Script, LocalScript e ModuleScript; modelos, peças e outras classes permitidas por planos tipados. Scripts novos de servidor/cliente começam desativados. Nenhuma IA aplica alterações.
+- Identidade persistida no arquivo, associação humana entre sessões, histórico/restauração por nova proposta, proteção de recursos, AST Luau e comprovante nativo para reconciliar operações concluídas sem reenviar.
+- Jogos isolados, dados cifrados com chave protegida pelo Windows, pacote portátil com senha, backups integrais do arquivo salvo e anexos externos. Exportação de DataStore somente leitura preparada, ainda sem validação de credencial real.
+- Instalador com Codex 0.172.0 e analisador Luau 0.749 oficiais verificados. Atualização automática preparada com assinatura obrigatória; assinatura comercial ainda indisponível, portanto instalação automática bloqueada.
 
-### Fundação 0.8
+O lugar publicado/Team Create continua somente leitura. Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. A prévia não é o produto completo. [Critérios restantes](docs/READINESS.md).
 
-- Espaços de jogos isolados no desktop: bancos, conversas, sessões, equipes, backups, chaves e tokens separados. Trocar encerra o backend anterior e exige selecionar o Studio novamente. A associação de um lugar publicado bloqueia outro lugar no mesmo espaço.
-- Dados do aplicativo criptografados em disco: SQLite funciona em memória, com journal AES-GCM durável, transações, lock do sistema e checkpoint. Migração conserva identidade, rowids e bloqueios incertos; os exemplares antigos também são protegidos. Cada jogo tem chave protegida pelo Windows. Credenciais nativas do Codex continuam com o Codex.
-- Assistente **Começar e conectar**: diagnóstico, login oficial com código do dispositivo, ajuda MCP, login Tailscale e compartilhamento privado somente do hub. Encaminhamentos existentes são preservados; teste HTTPS local não é validação do PC do amigo.
-- Codex CLI oficial 0.172.0 incluído, sem modificar o executável. Pacote conferido por SHA-512 e executável por SHA-256; sem voz, shell auxiliar ou recursos opcionais redistribuídos.
-- Editor com busca, contagem de linhas, rascunhos recuperáveis com revisão otimista, indícios textuais de dependências e proteção adicional de recursos/contratos. Aplicar recurso protegido exige outra revisão humana atual. Não comprova compatibilidade semântica.
-- Janela mínima de 720 px, temas e páginas novas de jogos/conexão. [Guia e limites](docs/SETUP_SECURITY.md). [Critérios que ainda faltam](docs/READINESS.md).
+## Instalar e começar
 
-### Recuperação existente desde a 0.7
+Baixe o instalador Windows x64 e confira SHA256SUMS.txt na [Release privada](https://github.com/Diegum19/GameDev-AI-Studio/releases). Cada amigo precisa ter acesso ao repositório privado. A versão 0.9 já está publicada; os instaladores novos têm suas próprias versões e notas. Atualização manual preserva o perfil.
 
-- Backups completos de arquivos de lugar .rbxl/.rbxlx: importação humana, hash, cópias imutáveis e restauração como novo arquivo, preservando o original. O arquivo precisa estar salvo; dados de jogadores, outros lugares e arquivos externos referenciados têm escopo separado.
-- Histórico e restauração revisada de ModuleScripts existentes, com identidade da sessão, diff, reserva, CAS e nova auditoria. Restaurar uma fonte antiga não revalida propostas preparadas antes dela. Team Create/publicados continuam somente leitura.
-- [Recuperação e evidências](docs/RECOVERY.md) · [O que falta para ficar pronto](docs/READINESS.md).
+1. Abra **Configuração guiada** para conferir o login ChatGPT, Studio e rede privada.
+2. Em **Seus jogos**, crie ou abra o espaço do jogo. Cada espaço tem conversas, equipe, cofres e chave próprios.
+3. Abra **Roblox e alterações → Conexão e reservas**, selecione o Studio de referência e use um lugar local descartável para escrita.
+4. Envie uma tarefa em **Minha desenvolvedora**. Ela consulta a coordenadora automaticamente; acompanhe a discussão em **Sala da equipe**.
+5. Confira as propostas em **Revisões** ou **Objetos**, leia autoria, motivo e diferenças e aprove a operação específica.
 
-- Trabalhe com uma, duas ou três desenvolvedoras online. Ociosidade e desconexão são estados distintos; não é preciso esperar os três amigos. Ajuda automática prioriza quem está livre. Sem colega disponível, a desenvolvedora continua com a coordenadora e registra a pendência, sem inventar resposta.
-- Novo painel inicial com equipe, atividade, suas tarefas, propostas e memória. Temas claro/escuro e layout adaptado à largura da janela. Contadores vêm do estado do aplicativo; títulos privados de colegas não aparecem no painel.
-- Turnos de IA são iniciados por tarefas e pedidos de ajuda, sem conversas disparadas por temporizador em agentes ociosos. [Funcionamento e evidências](docs/TEAM_AVAILABILITY.md).
+A coordenadora da equipe é única. Seu chat privado com ela é outra conversa com a mesma IA. A coordenadora consulta o Studio e mantém decisões; não possui ferramenta de propor ou aplicar código.
 
-- A desenvolvedora SEMPRE consulta a coordenadora automaticamente, recebe a resposta e continua sua tarefa. Você acompanha a discussão na sala coletiva e recebe a resposta final no seu chat. Não precisa clicar para consultar nem escrever resumos.
-- team_consult permite aprofundar a discussão, com limite de quatro consultas por tarefa. Sem consulta concluída a IA não consegue preparar propostas de código.
-- Chats privados separados com desenvolvedora e coordenadora, mais sala coletiva. Histórico, decisões e sessões persistem.
-- Modo equipe: central, até três integrantes, convites de uso único, revogação, presença e fila persistente. Cada PC executa sua desenvolvedora com o próprio login nativo; a coordenadora fica na central.
-- team_ask_peer entrega pedidos de ajuda automaticamente. A colega também consulta a coordenadora antes de responder. Uma sessão de apoio atende colegas mesmo enquanto a tarefa principal está ocupada.
-- Catálogo e leitura do Roblox pelo MCP oficial. IA propõe; humano revisa diff e aplica.
-- Escrita em ModuleScripts existentes de lugar local não publicado: reserva, comparação da fonte dentro do Studio, snapshots e auditoria.
-- Fonte obsoleta é recusada. Resultado incerto mantém bloqueio, sem repetição automática.
-- As quatro IAs leem o Studio de referência compartilhado pela central. Desenvolvedoras propõem; coordenadora e apoio só leem. Propostas identificam autora, tarefa e sessão, com diff e snapshots.
-- Só o humano da central seleciona o Studio e aplica propostas. Escrita limitada a ModuleScript local de teste, sem escrita distribuída/Team Create.
-- Laboratório Team Create: diagnóstico somente leitura e 12 cenários de conflitos simulados, com rótulos separados e relatórios persistentes. No laboratório cloud real, fontes e GUIDs sobreviveram à transição de sessão; Drafts/UniqueId ficaram desconhecidos por restrição do MCP. Escrita cloud continua bloqueada. [Evidências e critérios](docs/TEAM_CREATE_VALIDATION.md).
+Um PC cria a central em **Equipe e conexão**. Os outros entram pelo endereço HTTPS privado e convite individual. Cada integrante usa seu próprio login; mantenha o aplicativo e a central abertos. Não é necessário ter as três desenvolvedoras trabalhando ao mesmo tempo.
 
-O fluxo passou com três executores em processos separados, quatro papéis Codex reais e um Studio local real. Três desenvolvedoras propuseram sobre a mesma fonte; a aplicação representada pelo teste aceitou uma proposta e recusou as duas obsoletas. Isso não valida três máquinas físicas, contas dos amigos ou Team Create. Conexões remotas exigem HTTPS privado; Tailscale local está sem login. Criação/exclusão de scripts e operações de objetos continuam pendentes. O backup integral do arquivo salvo já está disponível.
+Dados do desktop ficam em %APPDATA%/gamedev-ai-studio/data. Atualizações preservam essa pasta. Em **Seus jogos**, exporte um pacote com senha antes de trocar de PC. Em **Backups e versões**, guarde arquivos salvos .rbxl/.rbxlx e anexos. Nenhuma recuperação substitui silenciosamente o original.
 
-## Abrir
-
-Instalador: dist/GameDev AI Studio Setup 0.8.0.exe. Sem instalar: dist/win-unpacked/GameDev AI Studio.exe. Requer Codex autenticado via ChatGPT; Roblox requer também o MCP oficial na central. O runtime Codex acompanha este instalador e usa o login nativo individual.
-
-Para colaboração, abra **Equipe e conexão**. Um PC cria a central; os outros entram com endereço HTTPS privado e convite individual. Mantenha o aplicativo aberto na central. Use **Começar e conectar** para preparar a conta e compartilhar somente o hub por Tailscale Serve privado. Login e acesso da rede exigem a conta do próprio usuário. [Conexão e evidências](docs/TEAM_NETWORK.md).
-
-Na central, abra **Recursos e reservas**, selecione o Studio para compartilhar com a equipe e peça uma tarefa à desenvolvedora. Ela consulta a coordenadora, lê o código e pode propor. Revise autoria, motivo, diff e versões antes de aprovar. Só habilite alterações em lugar local de teste. Os amigos acompanham a mesma referência e não aplicam no Studio próprio. [Integração das quatro IAs](docs/TEAM_ROBLOX.md).
-
-Para o modo local de teste do Roblox:
-
-1. Abra um lugar de teste no Studio e habilite o MCP oficial.
-2. Em Recursos e reservas, busque Studios abertos e selecione o lugar.
-3. Converse com a desenvolvedora: ela consulta a coordenadora automaticamente. Veja a discussão na sala da equipe. Para falar diretamente com a coordenadora, use Coordenadora da equipe.
-4. Revise as propostas no histórico. Para testar escrita, indique que é um lugar local de teste, confira antes/depois e autorize a proposta específica.
-
-A consulta entre IAs é automática. A revisão humana acima se refere à aplicação de código no Studio.
-
-Dados do desktop ficam em %APPDATA%/gamedev-ai-studio/data. Atualizações preservam essa pasta. Após reiniciar, releia o script e gere uma proposta para a sessão atual. Uma operação incerta não é liberada por uma simples leitura.
+[Editor e proteções](docs/ADVANCED_EDITING.md) · [Recuperação portátil](docs/PORTABLE_RECOVERY.md) · [Equipe](docs/COORDINATION.md) · [Configuração e segurança](docs/SETUP_SECURITY.md).
 
 ## Desenvolvimento
 
@@ -95,4 +64,4 @@ Provas de IA usam turnos reais da assinatura. test:team simula respostas de IA, 
 
 O repositório do aplicativo é privado. GitHub/Rojo não serão requisitos para os jogos. Licenças e créditos: THIRD_PARTY_NOTICES.md.
 
-test:team:roblox simula IA/Studio, com HTTP e três processos reais. A variante :codex exige GameDevTeamGatewayTest com marcador de fixture em Studio local não publicado: usa quatro papéis Codex reais, representa a revisão humana pelo harness e restaura o módulo por operação auditada. Não cria a fixture automaticamente nem deve ser usada em jogo real. A prova desta etapa removeu ao final apenas a fixture criada por nós, devolvendo a Baseplate sem scripts.
+test:team:roblox simula IA/Studio, com HTTP e três processos reais. A variante :codex exige GameDevTeamGatewayTest com marcador de fixture em Studio local não publicado: usa quatro papéis Codex reais, representa a revisão humana pelo harness e restaura o módulo por operação auditada. Não cria a fixture automaticamente nem deve ser usada em jogo real. Fixtures permanecem apenas no laboratório local descartável para inspeção.

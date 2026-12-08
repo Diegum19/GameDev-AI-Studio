@@ -1,3 +1,4 @@
+import {Objects} from './fixtures/objects.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -12,8 +13,8 @@ import {startServer} from '../src/server.mjs';
 import {fakeCoordinator,fakeRuntime} from './fixtures/team-runtime.mjs';
 import {FakeStudio} from './fixtures/studio.mjs';
 
-async function fixture(t){
-  const dir=mkdtempSync(join(tmpdir(),'gamedev-team-studio-')),store=new Store(join(dir,'studio.sqlite'));store.bootstrap();const bridge=new FakeStudio(),gateway=new RobloxGateway(store,{bridge});
+async function fixture(t,{objectMode=false}={}){
+  const dir=mkdtempSync(join(tmpdir(),'gamedev-team-studio-')),store=new Store(join(dir,'studio.sqlite'));store.bootstrap();const bridge=objectMode?new Objects():new FakeStudio(),gateway=new RobloxGateway(store,{bridge});
   const f={dir,store,bridge,gateway,hub:await startTeamHub({dataDir:join(dir,'central'),studioGateway:gateway,coordinator:fakeCoordinator,pollMs:20}),members:[],workers:[]};
   t.after(async()=>{await Promise.all(f.workers.map(w=>w.close()));await f.hub.close();store.close();rmSync(dir,{recursive:true,force:true});});
   for(const [i,name] of ['Diego','Amigo 1','Amigo 2'].entries()){const credentials=f.hub.database.addMember(name),boot='boot-'+i,client=new TeamClient({origin:f.hub.origin,...credentials,boot});await client.request('/worker/hello',{worker:true,body:{boot}});f.members.push({credentials,client,boot,name});}
@@ -21,6 +22,8 @@ async function fixture(t){
 }
 async function task(f,i=0,{consult=true,id='task-'+i}={}){const m=f.members[i];await m.client.chat('private','Tarefa privada '+i,id);const t=(await m.client.request('/worker/claim',{worker:true,body:{}})).task;assert.equal(t.id,id);if(consult)await m.client.request('/worker/consult',{worker:true,body:{taskId:id,requestId:'consult-'+id,question:'Contexto técnico mínimo'}});m.task=t;return t;}
 const call=(f,i,name,args)=>f.members[i].client.request('/worker/studio',{worker:true,body:{taskId:f.members[i].task.id,name,args}});
+test('objetos da equipe exigem consulta e leitura próprias; reserva estrutural exclui etapa de código',async t=>{const f=await fixture(t,{objectMode:true});await task(f,0,{consult:false});const share=f.hub.studio.share.id;await assert.rejects(call(f,0,'studio_objects',{action:'read',id:'parent',shareId:share}),/consulta automática/);await f.members[0].client.request('/worker/consult',{worker:true,body:{taskId:f.members[0].task.id,requestId:'consult-object',question:'Etapa estrutural'}});const coor=await f.hub.studio.call('studio_objects',{action:'read',id:'parent',shareId:share}),args={shareId:share,plan:JSON.stringify({kind:'create',parentId:'parent',node:{className:'Folder',properties:{Name:'Nova'}}}),expectedHash:coor.hash,task:'Criar pasta revisável',requestId:'object-main'};await assert.rejects(call(f,0,'studio_object_propose',args),/Leia o objeto/);await call(f,0,'studio_objects',{action:'read',id:'parent',shareId:share});const op=await call(f,0,'studio_object_propose',args);assert.equal(op.status,'prepared');await task(f,1);assert.equal((await propose(f,1,{requestId:'source-waits'})).waiting,true);assert.equal(f.bridge.calls,0);assert.equal(f.bridge.objectCalls,0);});
+test('coordenadora e apoio só consultam objetos; revogar autora invalida aprovação estrutural',async t=>{const f=await fixture(t,{objectMode:true});await task(f);const share=f.hub.studio.share.id,r=await call(f,0,'studio_objects',{action:'read',id:'parent',shareId:share}),args={shareId:share,plan:JSON.stringify({kind:'create',parentId:'parent',node:{className:'Folder',properties:{Name:'Revisada'}}}),expectedHash:r.hash,task:'Revisar',requestId:'revoke-object'};await assert.rejects(f.hub.studio.call('studio_object_propose',args),/permitid/);const op=await call(f,0,'studio_object_propose',args);f.hub.database.revoke(f.members[0].credentials.memberId);await assert.rejects(f.hub.studio.apply(op.id),/deixou de ser válido|revog|Reserva/);assert.equal(f.bridge.objectCalls,0);assert.equal(f.gateway.detail(op.id).status,'prepared');});
 async function read(f,i=0,id='module1'){const catalog=await call(f,i,'studio_catalog',{});return call(f,i,'studio_read',{id,shareId:catalog.shareId});}
 async function propose(f,i=0,{id='module1',requestId='proposal',source='return {changed = true}\n',reading}={}){const r=reading??await read(f,i,id);return call(f,i,'studio_propose',{id,shareId:r.shareId,expectedHash:r.hash,source,task:'Alteração técnica mínima',requestId});}
 
@@ -110,7 +113,7 @@ test('Roblox equipe: tokens de IAs não aplicam e inventário de apoio só cont�
   await c.request('/worker/disconnect',{worker:true,body:{}});let gateways;
   f.workers.push(await startTeamWorker({origin:f.hub.origin,credentials:f.members[0].credentials,name:'Teste',dataDir:join(f.dir,'worker'),runtimeFactory:options=>{gateways=options;return fakeRuntime(options);}}));
   async function inventory(gateway){const res=await fetch(gateway.origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer '+gateway.token,'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});return(await res.json()).result.tools.map(t=>t.name);}
-  assert.equal((await inventory(gateways.gateway)).length,6);assert.deepEqual(await inventory(gateways.helperGateway),['studio_catalog','studio_read']);
+  assert.equal((await inventory(gateways.gateway)).length,8);assert.deepEqual(await inventory(gateways.helperGateway),['studio_objects','studio_catalog','studio_read']);
 });
 test('Roblox equipe: histórico local anterior não é compartilhado',async t=>{
   const f=await fixture(t);const r=await f.gateway.read('module1'),op=await f.gateway.propose({id:r.id,expectedHash:r.hash,source:'return 99',task:'Motivo privado anterior',requestId:'local-private'});assert.equal(f.hub.studio.state().operations.length,0);assert.throws(()=>f.hub.studio.detail(op.id),/não encontrada/);

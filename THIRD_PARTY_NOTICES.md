@@ -13,3 +13,12 @@
 T3 Code, Switch, Concord, CodexMonitor, Agent Room, OpenAgents, RelayBrain, Multiagents, Flock Code, Coordinaut, Cezar e MultiCodex. Revisões, termos observados e arquivos consultados: docs/research/sources.json e docs/REUSE_AUDIT.md. A análise não concede permissão para copiar projetos sem licença estabelecida. Qualquer incorporação futura deverá registrar arquivos, modificações e avisos específicos.
 
 O código original do GameDev AI Studio permanece privado, sem licença pública definida pelo responsável.
+
+
+## Luau AST 0.749
+
+Analisador oficial não modificado, distribuído sob MIT. Origem: https://github.com/luau-lang/luau/releases/tag/0.749. Licença: licenses/Luau-MIT.txt. Somente luau-ast.exe é incluído; o aplicativo o usa para analisar stdin, sem executar scripts. SHA-256 do pacote Windows: 69801e99955eb93a9cb01c74d6deb6ab289f80d61fe53a46c2d09abb75a17327.
+
+## electron-updater 6.8.11
+
+Componente oficial do projeto electron-builder, MIT. Origem: https://github.com/electron-userland/electron-builder. Licença completa em licenses/electron-updater-MIT.txt. Dependências e integridade fixadas em pnpm-lock.yaml. A atualização usa o acesso individual protegido ao repositório privado e exige Authenticode válido do mesmo publicador.

@@ -1,6 +1,6 @@
 const {app,BrowserWindow,dialog,safeStorage,ipcMain,shell}=require('electron');
 const path=require('node:path');
-let service,mainWindow,manager,setup;
+let service,mainWindow,manager,setup,updates;
 if(process.env.GAMEDEV_DATA_DIR){const profile=path.join(process.env.GAMEDEV_DATA_DIR,'desktop-profile');require('node:fs').mkdirSync(profile,{recursive:true});app.setPath('userData',profile);}
 if(!app.requestSingleInstanceLock())app.quit();
 else app.whenReady().then(async()=>{
@@ -10,7 +10,8 @@ else app.whenReady().then(async()=>{
   if(process.platform==='win32'){const cp=require('node:child_process'),identity=cp.execFileSync('whoami',['/user','/fo','csv','/nh'],{encoding:'utf8',windowsHide:true}),sid=identity.match(/S-1-5-[0-9-]+/)?.[0];if(!sid)throw new Error('Não foi possível identificar o usuário do Windows.');cp.execFileSync('icacls',[dataRoot,'/inheritance:r','/grant:r',`*${sid}:(OI)(CI)F`,'*S-1-5-18:(OI)(CI)F'],{windowsHide:true,stdio:'ignore'});}
   manager=new ProjectManager(dataRoot,{secureFactory:dir=>SecureFiles.open(dir,safeStorage),onOpen:async next=>{service=next;if(mainWindow)await mainWindow.loadURL(next.url);}});await manager.initialize();
   setup=new GuidedSetup({getService:()=>service,openExternal:url=>shell.openExternal(url)});
-  require('./bridge.cjs')({ipcMain,getWindow:()=>mainWindow,getService:()=>service,manager,setup});
+  const {UpdateManager}=await import('../src/updates.mjs'),verifyFile=require('./signature.cjs');updates=new UpdateManager({updater:require('electron-updater').autoUpdater,secureFiles:manager.registrySecure,root:dataRoot,version:app.getVersion(),signature:app.isPackaged?await verifyFile(process.execPath):{valid:false},verifyFile,assertIdle:()=>{if(manager.busy)throw new Error('Aguarde a operação do jogo.');service.assertIdle();},prepareShutdown:async()=>{service.suspend();manager.stopping=true;await setup.close();await manager.close();}});await updates.restore();updates.start();
+  require('./bridge.cjs')({ipcMain,getWindow:()=>mainWindow,getService:()=>service,manager,setup,updates});
   const win=new BrowserWindow({width:1440,height:980,minWidth:720,minHeight:600,title:'GameDev AI Studio',icon:path.join(process.resourcesPath,'app-icon.png'),backgroundColor:'#101217',show:!process.env.GAMEDEV_CAPTURE && !process.env.GAMEDEV_SMOKE,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   mainWindow=win;win.setMenuBarVisibility(false);
   if(process.env.GAMEDEV_SMOKE){
@@ -37,4 +38,4 @@ else app.whenReady().then(async()=>{
 app.on('window-all-closed',()=>app.quit());
 app.on('second-instance',()=>{if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();}});
 let closing=false;
-app.on('before-quit',event=>{if(service&&!closing){event.preventDefault();closing=true;Promise.resolve().then(()=>setup?.close()).then(()=>manager?.close()??service.close()).catch(()=>{}).finally(()=>app.quit());}});
+app.on('before-quit',event=>{if(service&&!closing){event.preventDefault();closing=true;updates?.close();Promise.resolve().then(()=>setup?.close()).then(()=>manager?.close()??service.close()).catch(()=>{}).finally(()=>app.quit());}});

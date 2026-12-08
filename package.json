@@ -1,6 +1,6 @@
 {
   "name": "gamedev-ai-studio",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Colaboração para desenvolver jogos com Codex",
   "private": true,
   "type": "module",
@@ -24,12 +24,17 @@
     "test:recovery": "node scripts/prove-recovery.mjs",
     "test:recovery:studio": "node scripts/prove-recovery.mjs --real",
     "test:recovery:ui": "electron scripts/prove-recovery-ui.cjs",
-    "dist:win": "node scripts/prepare-runtime.mjs && electron scripts/prepare-icon.cjs && electron-builder --win nsis --x64",
+    "dist:win": "node scripts/prepare-runtime.mjs && node scripts/prepare-luau.mjs && electron scripts/prepare-icon.cjs && electron-builder --win nsis --x64 --publish never",
+    "dist:win:signed": "node scripts/prepare-runtime.mjs && node scripts/prepare-luau.mjs && electron scripts/prepare-icon.cjs && node scripts/build-signed.mjs",
+    "prepare:luau": "node scripts/prepare-luau.mjs",
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
     "test:workspace:ui": "electron scripts/prove-workspace-ui.cjs",
     "test:coordinator": "node scripts/prove-coordinator.mjs",
     "test:setup:ui": "electron scripts/prove-setup-ui.cjs",
-    "prepare:icon": "electron scripts/prepare-icon.cjs"
+    "prepare:icon": "electron scripts/prepare-icon.cjs",
+    "test:advanced:studio": "node scripts/prove-advanced-roblox.mjs",
+    "test:portable:windows": "electron scripts/prove-portable-ui.cjs",
+    "test:stability": "node --expose-gc scripts/prove-stability.mjs"
   },
   "engines": {
     "node": ">=24.13"
@@ -69,6 +74,14 @@
     },
     "extraResources": [
       {
+        "from": ".local/luau",
+        "to": "luau",
+        "filter": [
+          "luau-ast.exe",
+          "manifest.json"
+        ]
+      },
+      {
         "from": ".local/codex-runtime",
         "to": "codex-runtime",
         "filter": [
@@ -82,9 +95,19 @@
         "from": ".local/app-icon.png",
         "to": "app-icon.png"
       }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Diegum19",
+        "repo": "GameDev-AI-Studio",
+        "private": true,
+        "releaseType": "prerelease"
+      }
     ]
   },
   "dependencies": {
-    "diff": "9.0.0"
+    "diff": "9.0.0",
+    "electron-updater": "6.8.11"
   }
 }

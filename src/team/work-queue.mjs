@@ -2,8 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {AppError,required} from '../errors.mjs';
 
 const active=['granted','review','blocked'];
-const overlap=(a,b)=>a.some(k=>b.includes(k));
-export const WORK_TOOLS=[{name:'work_reserve',description:'Organize a vez da desenvolvedora que está consultando você. Reserve antes de orientar programação: shareId e ids (IDs reais separados por vírgula, até 20) do catálogo; label é o sistema, por exemplo Inventário. Conflitos entram na fila automaticamente. Não altera o jogo. Só consultas de tarefa principal podem reservar.',inputSchema:{type:'object',properties:{shareId:{type:'string',maxLength:100},ids:{type:'string',maxLength:4000},label:{type:'string',maxLength:120},requestId:{type:'string',maxLength:100}},required:['shareId','ids','label','requestId'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}}];
+const overlap=(a,b)=>a.includes('script:@structure')||b.includes('script:@structure')||a.some(k=>b.includes(k));
+export const WORK_TOOLS=[{name:'work_reserve',description:'Organize a vez da desenvolvedora que está consultando você. Reserve antes de orientar programação: shareId e ids (IDs reais separados por vírgula, até 20; use @structure sozinho para criar objetos/modelos) do catálogo; label é o sistema, por exemplo Inventário. Conflitos entram na fila automaticamente. Não altera o jogo. Só consultas de tarefa principal podem reservar.',inputSchema:{type:'object',properties:{shareId:{type:'string',maxLength:100},ids:{type:'string',maxLength:4000},label:{type:'string',maxLength:120},requestId:{type:'string',maxLength:100}},required:['shareId','ids','label','requestId'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}}];
 
 // Work reservations coordinate planning. Native CAS/write leases remain mandatory.
 export class WorkQueue {

@@ -10,7 +10,7 @@ local function allowed(instance)
  return p and roots[p.Name]==true
 end
 local function metadata(s)
- return {id=s:GetDebugId(0),dataModel=game:GetDebugId(0),name=s.Name,path=s:GetFullName(),className=s.ClassName}
+ return {id=s:GetDebugId(0),dataModel=game:GetDebugId(0),name=s.Name,path=s:GetFullName(),className=s.ClassName,identity=s:GetAttribute("GameDevAI_ResourceId"),project=s:GetAttribute("GameDevAI_ProjectId")}
 end
 local function locate(id)
  local all=game:GetDescendants()
@@ -97,28 +97,56 @@ selected.editors=probe(function() return #game:GetService("DraftsService"):GetEd
 selected.engineIdentity=probe(function() return tostring(s.UniqueId) end)` : ''}
 return emit({dataModel=game:GetDebugId(0),placeId=game.PlaceId,universeId=game.GameId,placeVersion=game.PlaceVersion,edit=game:GetService("RunService"):IsEdit(),drafts=drafts,items=items,truncated=truncated,selected=selected})
 `;}
-export function casCode({id,dataModel,before,after,path,expires}){
+export function completionCode({operationId,operationToken,generation,dataModel,id}){
+  return operationId&&operationToken&&Number.isSafeInteger(generation)?`
+local function complete(result)
+ pcall(function()
+  shared.__GameDevAIReceipts=shared.__GameDevAIReceipts or {}
+  shared.__GameDevAIReceiptOrder=shared.__GameDevAIReceiptOrder or {}
+  if shared.__GameDevAIReceipts[${luaString(operationId)}]==nil then table.insert(shared.__GameDevAIReceiptOrder,${luaString(operationId)}) end
+  shared.__GameDevAIReceipts[${luaString(operationId)}]={operation=${luaString(operationId)},token=${luaString(operationToken)},generation=${generation},dataModel=${luaString(dataModel)},id=${luaString(id)},result=result}
+  while #shared.__GameDevAIReceiptOrder>128 do local old=table.remove(shared.__GameDevAIReceiptOrder,1) shared.__GameDevAIReceipts[old]=nil end
+ end)
+ return emit(result)
+end
+`:'local function complete(result) return emit(result) end\n';
+}
+export function casCode({id,dataModel,before,after,path,expires,operationId,operationToken,generation,identity,project}){
   if(!Number.isSafeInteger(expires))throw new Error('Prazo inválido.');
-  return base+`
+  const receipt=completionCode({id,dataModel,operationId,operationToken,generation});
+  return base+receipt+`
 local function permitted()
  return game:GetDebugId(0)==${luaString(dataModel)} and game.PlaceId==0 and game.GameId==0 and game:GetService("RunService"):IsEdit() and DateTime.now().UnixTimestampMillis<${expires}
 end
-if not permitted() then return emit({status="rejected",reason="Sessão, modo ou prazo inválido."}) end
+if not permitted() then return complete({status="rejected",reason="Sessão, modo ou prazo inválido."}) end
 local s=locate(${luaString(id)})
-if not s or not s:IsA("ModuleScript") then return emit({status="rejected",reason="Esta prévia altera somente ModuleScripts existentes."}) end
+if not s or not (s:IsA("ModuleScript") or s:IsA("Script") or s:IsA("LocalScript")) then return complete({status="rejected",reason="Tipo de script não permitido."}) end
 local expected=${luaString(before)}
 local replacement=${luaString(after)}
 local accepted=false
 local reason="Versão alterada."
+${identity?`local function identityValid()
+ if s:GetAttribute("GameDevAI_ResourceId")~=${luaString(identity)} or s:GetAttribute("GameDevAI_ProjectId")~=${luaString(project)} then return false end
+ local all=game:GetDescendants() if #all>100000 then return false end local count=0
+ for _,v in ipairs(all) do if v:GetAttribute("GameDevAI_ResourceId")==${luaString(identity)} and v:GetAttribute("GameDevAI_ProjectId")==${luaString(project)} then count+=1 end end
+ return count==1
+end`:''}
 Editor:UpdateSourceAsync(s,function(current)
  accepted=false
  if not permitted() or not s:IsDescendantOf(game) or not allowed(s) then reason="Sessão ou prazo inválido.";return nil end
  if s:GetDebugId(0)~=${luaString(id)} or current~=expected ${path?`or s:GetFullName()~=${luaString(path)}`:""} then reason="Versão alterada.";return nil end
+ ${identity?'if not identityValid() then reason="Identidade persistente alterada ou duplicada.";return nil end':''}
  accepted=true
  return replacement
 end)
-if not accepted then return emit({status="rejected",reason=reason}) end
+if not accepted then return complete({status="rejected",reason=reason}) end
 local actual=Editor:GetEditorSource(s)
-if actual~=replacement then return emit({status="uncertain",reason="Fonte mudou antes da verificação."}) end
-return emit({status="applied",source=actual,id=s:GetDebugId(0),dataModel=game:GetDebugId(0)})
+if actual~=replacement then return complete({status="uncertain",reason="Fonte mudou antes da verificação."}) end
+return complete({status="applied",source=actual,id=s:GetDebugId(0),dataModel=game:GetDebugId(0)})
+`;}
+
+export function receiptCode(dataModel,operationId){return base+`
+if game:GetDebugId(0)~=${luaString(dataModel)} then error("DataModel alterado.") end
+local ok,record=pcall(function() return shared.__GameDevAIReceipts and shared.__GameDevAIReceipts[${luaString(operationId)}] end)
+return emit({available=ok and type(record)=="table",receipt=ok and record or nil,dataModel=game:GetDebugId(0)})
 `;}

@@ -1,9 +1,11 @@
+import {scopeLua} from './write-scope.mjs';
 import {dispatchGuard,finishDispatch} from './fence.mjs';
 // Apenas templates internos. Código fonte de scripts é dado, nunca código executado pelo gateway.
 export function luaString(value){return '"'+[...Buffer.from(value,'utf8')].map(b=>'\\'+String(b).padStart(3,'0')).join('')+'"';}
 const base=`local HttpService=game:GetService("HttpService")
 local Editor=game:GetService("ScriptEditorService")
 local function emit(value) return HttpService:JSONEncode(value) end
+${scopeLua}
 local roots={Workspace=true,ServerScriptService=true,ServerStorage=true,ReplicatedStorage=true,StarterPlayer=true,StarterGui=true,ReplicatedFirst=true}
 local function allowed(instance)
  local p=instance
@@ -113,16 +115,17 @@ local function complete(result)
 end
 `:'local function complete(result) finished() return emit(result) end\n')+'local function run()\n';
 }
-export function casCode({id,dataModel,before,after,path,expires,operationId,operationToken,generation,identity,project,epoch}){
+export function casCode({id,dataModel,before,after,path,expires,operationId,operationToken,generation,identity,project,epoch,cloud}){
   if(!Number.isSafeInteger(expires))throw new Error('Prazo inválido.');
   const receipt=completionCode({id,dataModel,operationId,operationToken,generation,epoch});
   return base+receipt+`
 local function permitted()
- return epochValid() and game:GetDebugId(0)==${luaString(dataModel)} and game.PlaceId==0 and game.GameId==0 and game:GetService("RunService"):IsEdit() and DateTime.now().UnixTimestampMillis<${expires}
+ return epochValid() and game:GetDebugId(0)==${luaString(dataModel)} and scopeValid(${cloud?`HttpService:JSONDecode(${luaString(JSON.stringify(cloud))})`:'nil'}) and game:GetService("RunService"):IsEdit() and DateTime.now().UnixTimestampMillis<${expires}
 end
 if not permitted() then return complete({status="rejected",reason="Sessão, modo ou prazo inválido."}) end
 local s=locate(${luaString(id)})
 if not s or not (s:IsA("ModuleScript") or s:IsA("Script") or s:IsA("LocalScript")) then return complete({status="rejected",reason="Tipo de script não permitido."}) end
+${cloud?'if not sharedScriptSafe(Editor,s) then return complete({status="rejected",reason="Feche o script no Studio e resolva rascunhos antes da construção compartilhada."}) end':''}
 local expected=${luaString(before)}
 local replacement=${luaString(after)}
 local accepted=false
@@ -135,7 +138,7 @@ ${identity?`local function identityValid()
 end`:''}
 Editor:UpdateSourceAsync(s,function(current)
  accepted=false
- if not permitted() or not s:IsDescendantOf(game) or not allowed(s) then reason="Sessão ou prazo inválido.";return nil end
+ if not permitted() or not s:IsDescendantOf(game) or not allowed(s) ${cloud?'or not sharedScriptSafe(Editor,s)':''} then reason="Sessão ou prazo inválido.";return nil end
  if s:GetDebugId(0)~=${luaString(id)} or current~=expected ${path?`or s:GetFullName()~=${luaString(path)}`:""} then reason="Versão alterada.";return nil end
  ${identity?'if not identityValid() then reason="Identidade persistente alterada ou duplicada.";return nil end':''}
  accepted=true
@@ -143,7 +146,7 @@ Editor:UpdateSourceAsync(s,function(current)
 end)
 if not accepted then return complete({status="rejected",reason=reason}) end
 local actual=Editor:GetEditorSource(s)
-if actual~=replacement then return complete({status="uncertain",reason="Fonte mudou antes da verificação."}) end
+if actual~=replacement ${cloud?'or s.Source~=replacement':''} then return complete({status="uncertain",reason="Fonte mudou antes da verificação."}) end
 return complete({status="applied",source=actual,id=s:GetDebugId(0),dataModel=game:GetDebugId(0)})
 `+finishDispatch;}
 

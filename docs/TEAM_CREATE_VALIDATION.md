@@ -1,3 +1,11 @@
+# Atualização 0.14 — construção central autorizada
+
+Diego autorizou em 08/12/2026 a construção/aplicação automática em publicados/Team Create. O novo fluxo usa autorização por Studio/projeto e revisão automática exata da coordenadora. CAS publicado real e restauração passaram no laboratório descartável; criação/ativação, arquivo/restauração de grupos também. Desenvolvedora e coordenadora Codex reais criaram e ativaram um inventário básico via gateway; Play do servidor confirmou os asserts e Passed=true. Provas: .local/014-cloud-probe.json, 014-archive-native.json, 014-automatic-native.json e 014-automatic-play.json. Não houve publicação para jogadores.
+
+O executor é central e scripts compartilhados abertos/divergentes são recusados. Reservas não impõem locks aos editores externos. Colaboradores independentes, Drafts privados e replicação continuam sem validação; platformValidated/distributedWrites não passam a true. As restrições de escrita citadas abaixo descrevem as versões anteriores. [Fluxo e limites atuais](CONSTRUCTION_014.md).
+
+---
+
 # Laboratório Team Create — prévia 0.5
 
 Data: 07/12/2026. Estado: diagnóstico de leitura e simulação; escrita cloud bloqueada.

@@ -7,12 +7,12 @@ Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma ú
 - Escolha de provedor, modelo e esforço por papel: Codex, Antigravity com login oficial Google ou Gemini por API. Desenvolvedora local e coordenadora única configurada na central; consulta automática também entre provedores. [Conexões e limites](docs/MODELS.md).
 - Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
 - Consulta automática à coordenadora antes de cada tarefa, ajuda e retomada. Sala da equipe, chats privados separados, memória compartilhada com revisões e reservas temporárias com fila.
-- Leitura, criação e edição revisada de Script, LocalScript e ModuleScript; modelos, peças e outras classes permitidas por planos tipados. Scripts novos de servidor/cliente começam desativados. Nenhuma IA aplica alterações.
+- Leitura, criação e edição revisada de Script, LocalScript e ModuleScript; modelos, peças e outras classes permitidas por planos tipados. Scripts novos de servidor/cliente começam desativados. Com construção autorizada por Studio, a coordenadora revisa cada alteração e o executor central aplica automaticamente; humanos acompanham e testam com Play.
 - Identidade persistida no arquivo, associação humana entre sessões, histórico/restauração por nova proposta, proteção de recursos, AST Luau com grafo/ciclos, movimentação e restauração de propriedades; comprovante nativo e recuperação humana com barreira de término, sem reenviar.
 - Jogos isolados, dados cifrados com chave protegida pelo Windows, pacote portátil com senha, backups integrais do arquivo salvo e anexos externos. Captura autenticada de DataStores pelo Studio, inventário/download automático de assets e pastas externas com relatório de cobertura.
 - Instalador com Codex 0.172.0 e analisador Luau 0.749 oficiais verificados. Atualização automática preparada com assinatura obrigatória; assinatura comercial ainda indisponível, portanto instalação automática bloqueada.
 
-O lugar publicado/Team Create continua somente leitura. Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. As validações independentes continuam pendentes. [Critérios restantes](docs/READINESS.md).
+Publicado/Team Create permite construção pelo Studio central autorizado; scripts compartilhados abertos ou com fontes divergentes são recusados. Publicar versão para os jogadores é separado. [Como usar e limites](docs/CONSTRUCTION_014.md). Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. As validações independentes continuam pendentes. [Critérios restantes](docs/READINESS.md).
 
 ## Instalar e começar
 

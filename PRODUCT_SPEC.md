@@ -9,6 +9,10 @@
 
 > Este documento transfere o contexto essencial de uma longa conversa do ChatGPT para o Codex. Ele é a referência inicial de requisitos e decisões, não uma exportação literal do chat. Os projetos externos e suas licenças precisam ser verificados antes de reutilizar código. Os resultados anteriores descritos como relatados não equivalem a testes independentes da futura aplicação.
 
+## Decisão posterior — 08/12/2026
+
+Diego autorizou construção e aplicação automática pelas desenvolvedoras em lugares publicados/Team Create. A única coordenadora consulta/revisa automaticamente; o humano dá ideias, acompanha e testa com Play. Este requisito substitui aprovação humana por alteração: a autorização é por projeto/Studio, com executor central, fontes compartilhadas fechadas, CAS, reservas, versões e bloqueio de incerteza. Publicação para jogadores continua separada. Provas com contas/PCs independentes não foram substituídas por simulações. Procedimento e limites atuais: [Construção 0.14](docs/CONSTRUCTION_014.md); o planejamento histórico abaixo permanece como origem.
+
 ## 1. Instrução inicial ao Codex
 
 Assuma a responsabilidade técnica de desenvolver o **GameDev AI Studio**, um programa de colaboração para desenvolvimento de jogos com IAs. Diego participa principalmente das decisões, avaliação visual e testes no ambiente real. Faça o máximo possível de forma autônoma dentro das permissões concedidas, evitando instruções manuais repetitivas para o usuário.

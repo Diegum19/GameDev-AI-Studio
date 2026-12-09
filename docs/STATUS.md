@@ -1,3 +1,19 @@
+# Continuidade — prévia 0.14
+
+## Construção automática autorizada no publicado
+
+Diego autorizou em 08/12/2026 as desenvolvedoras a construir, alterar e aplicar no Studio, inclusive publicados/Team Create. O humano autoriza o Studio/projeto, dá ideias, acompanha e testa com Play. A única coordenadora continua sendo consultada automaticamente antes da tarefa e agora revisa também o digest de cada alteração antes do envio. Publicação para os jogadores permanece separada. Esta decisão substitui aplicação exclusivamente humana das versões anteriores.
+
+Executor central único, fila serial, CAS, identidade, reservas, proteção/contratos, snapshots e recibos nativos preservados. Autorização nativa presa ao DataModel/place/universe/geração e segredo removido do inventário público. Scripts compartilhados abertos na central ou com fonte editor/Source divergente são recusados. Retirada recuperável de grupos desativa scripts e arquiva em ServerStorage; restauração confere árvore, origem, sessão e estados. Resultado incerto bloqueia novas construções; não há reenvio. Importação portátil desativa construção. Coordenadora/apoio continuam sem ferramentas de escrita.
+
+207 testes automatizados passaram, incluindo invariantes de reservas, privacidade, correlação, persistência, autorização, fila central, rejeição/revogação, recuperação cloud e portabilidade. Studio oficial: CAS publicado e restauração; seis verificações de criação/ativação/arquivo/restauração. Desenvolvedora e coordenadora Codex reais criaram inventário e teste no laboratório descartável, com revisões automáticas ({"completed":3,"stopped":3}). Play real do servidor confirmou Passed=true e asserts de quantidades, isolamento e saldo insuficiente. Fixtures próprias removidas e Play encerrado, sem publicar versão. Interface Electron/DPAPI: 12 verificações, 720/1000/1440, Studio explicitamente simulado nesta prova. Evidências privadas: 014-tests-final-current.log, 014-cloud-probe.json, 014-archive-native.json, 014-automatic-native.json, 014-automatic-play.json, 014-construction-ui.json.
+
+Quatro papéis Codex reais também passaram pelo hub: três tarefas, duas retomadas após reserva, três revisões/aplicações centrais sem aprovação humana por alteração e restauração auditada da fixture. Três executores locais representam PCs; mesma conta local, sem colaboradores Roblox independentes. Prova: 014-team-automatic-native.json. Uma rodada anterior terminou sem escrita; a nova coleta conferiu o resultado real, não apenas status de conversa, e preservou o diagnóstico anterior em 014-team-automatic-first.json.
+
+Instalador local 0.14.0 preservado em .local/release-0.14.0: 288133107 bytes; SHA-256 9e7a5021b8a186864bc8f961d77563a618ecc5128b29fe3284ef2c9cfa7ca65d. Os 80 arquivos de fontes/avisos do ASAR conferiram e o runtime oficial foi verificado. CRC/81 arquivos aprovado. Executável final abriu e reabriu uma cópia isolada do perfil de teste 0.13, preservando identidade, conversa/correlação, preferência, nome, relatórios, backup e cópia; DPAPI/login ChatGPT reais, ferramentas 8/6/3 e construção/escrita desabilitadas. Evidências: 014-package-proof.json, 014-migration-proof.json e 014-installer.json. Sem instalação no perfil real e sem publicação ao GitHub. [Fluxo, uso e limites](CONSTRUCTION_014.md). Reservas locais não obrigam editores externos; Drafts e replicação com contas/PCs independentes continuam sem validação. Distribuição/publicação, assinatura e testes prolongados/amigos seguem com Diego.
+
+---
+
 # Continuidade — prévia 0.13
 
 ## Gemini, Antigravity e seleção por papel

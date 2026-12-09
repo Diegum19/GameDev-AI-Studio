@@ -10,6 +10,8 @@ O usuário mostrou ERR_STREAM_WRITE_AFTER_END durante encerramento do teste Elec
 
 A conferência do ASAR final aprovou 96 arquivos de fontes/avisos e o runtime oficial. O executável abriu e reabriu uma cópia isolada do perfil de teste 0.15: identidade, correlação privada, preferências, nome, backup/cópia e cifragem preservados, conta ChatGPT nativa conectada, escrita desabilitada e inventários 11/8/5. Mais 21 testes focados passaram após excluir também arquivos GitHub de credenciais dos anexos/pastas/caminhos editáveis. Evidências: 016-package-proof.json, 016-migration-proof.json e 016-credential-tests.log. Montagem anterior interrompida antes da entrega para incluir essa última proteção; usar somente o resultado de 016-build-final.log, conferir o payload e CRC antes de preservar o instalador.
 
+Instalador final 0.16.0 preservado em .local/release-0.16.0: 288209935 bytes; SHA-256 ef2da54b06555e8adb574540e448983b3410a317d3ac7eb0dd3428a9bb4421cf. CRC/81 arquivos aprovado (aviso conhecido de dados NSIS após o ZIP). Auditoria extraiu somente para leitura o app.asar e o executável do instalador e confirmou bytes/hashes iguais aos arquivos executados no teste. Cópia final novamente conferida pelo SHA-256. Provas: 016-build-final.log (exit 0), 016-installer-crc.log, 016-installer-audit.json e 016-installer.json. Sem instalar sobre o perfil real, publicar GitHub, alterar o repositório remoto ou enviar jogo ao CrazyGames.
+
 ---
 
 # Continuidade — prévia 0.15

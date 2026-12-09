@@ -9,6 +9,10 @@
 
 > Este documento transfere o contexto essencial de uma longa conversa do ChatGPT para o Codex. Ele é a referência inicial de requisitos e decisões, não uma exportação literal do chat. Os projetos externos e suas licenças precisam ser verificados antes de reutilizar código. Os resultados anteriores descritos como relatados não equivalem a testes independentes da futura aplicação.
 
+## Destino adicional — 09/12/2026
+
+Diego solicitou conectar GitHub para futuros jogos web/CrazyGames. Implementar destino separado do Roblox, repositórios privados, credencial protegida por jogo e fora dos portáteis/IAs, consulta obrigatória e revisão automática da única coordenadora, branch de trabalho com commits sem force-push, prévia isolada e exportação do build. Publicação continua humana. Não apresentar simulação REST como conexão validada com token real. [Fluxo e limites](docs/GITHUB_CRAZYGAMES_016.md).
+
 ## Decisão posterior — 08/12/2026
 
 Diego autorizou construção e aplicação automática pelas desenvolvedoras em lugares publicados/Team Create. A única coordenadora consulta/revisa automaticamente; o humano dá ideias, acompanha e testa com Play. Este requisito substitui aprovação humana por alteração: a autorização é por projeto/Studio, com executor central, comparação das camadas editor/Source, CAS, reservas, versões e bloqueio de incerteza. Publicação para jogadores continua separada. Provas com contas/PCs independentes não foram substituídas por simulações. Edição/recuperação atualizadas: [Conclusão 0.15](docs/COMPLETION_015.md). Procedimento e limites atuais: [Construção 0.14](docs/CONSTRUCTION_014.md); o planejamento histórico abaixo permanece como origem.

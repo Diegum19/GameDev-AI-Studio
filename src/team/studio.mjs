@@ -1,3 +1,4 @@
+import{repositoryTools,TeamRepository}from'../github/tools.mjs';
 import {ObjectEditor,objectHash} from '../roblox/objects.mjs';
 import {WorkQueue} from './work-queue.mjs';
 import {randomUUID} from 'node:crypto';
@@ -7,16 +8,17 @@ import {digest} from './database.mjs';
 import {validToolArgs} from '../guard-mcp.mjs';
 
 export function teamStudioTools(role='developer'){
-  return ROBLOX_TOOLS.filter(t=>t.name.startsWith('studio_')&&(role==='developer'||!['studio_propose','studio_object_propose'].includes(t.name))).map(t=>{
+  const tools=ROBLOX_TOOLS.filter(t=>t.name.startsWith('studio_')&&(role==='developer'||!['studio_propose','studio_object_propose'].includes(t.name))).map(t=>{
     const properties={...t.inputSchema.properties};if(t.name!=='studio_catalog')properties.shareId={type:'string',description:'Sessão compartilhada retornada por studio_catalog',maxLength:100};
     return {...t,description:t.description+' Usa somente o Studio de referência compartilhado pela central.',inputSchema:{type:'object',properties,required:Object.keys(properties),additionalProperties:false},annotations:{readOnlyHint:!['studio_propose','studio_object_propose'].includes(t.name),destructiveHint:false,openWorldHint:false,idempotentHint:true}};
   });
+  return [...tools,...repositoryTools(role).map(t=>{if(t.name==='repository_catalog')return t;const properties={...t.inputSchema.properties,shareId:{type:'string',maxLength:100,description:'Sessão do repository_catalog'}};return{...t,inputSchema:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}};})];
 }
 
 export class TeamStudio{
   constructor(database,gateway,notify=()=>{}){
     this.database=database;this.gateway=gateway;this.notify=notify;this.share=null;this.selecting=false;this.applying=0;this.pendingApplies=new Set();this.stopping=false;
-    this.objects=gateway?(gateway.objectEditor??new ObjectEditor(gateway.store,gateway)):null;this.work=new WorkQueue(this);
+    this.repository=new TeamRepository(this);this.objects=gateway?(gateway.objectEditor??new ObjectEditor(gateway.store,gateway)):null;this.work=new WorkQueue(this);
     database.db.exec('CREATE TABLE IF NOT EXISTS studio_reads(member TEXT NOT NULL,task TEXT NOT NULL,boot TEXT NOT NULL,generation INTEGER NOT NULL,share TEXT NOT NULL,script TEXT NOT NULL,hash TEXT NOT NULL,PRIMARY KEY(member,task,share,script))');
     database.db.exec('CREATE TABLE IF NOT EXISTS studio_events(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,task TEXT,share TEXT NOT NULL,tool TEXT NOT NULL,script TEXT,hash TEXT,operation TEXT,created INTEGER NOT NULL)');
   }
@@ -57,6 +59,7 @@ export class TeamStudio{
     return {...result,shareId:share.id};
   }
   async call(name,args,context){
+    if(name.startsWith('repository_')){if(!validToolArgs(teamStudioTools(context?'developer':'coordinator').find(t=>t.name===name),args))throw new AppError('Ferramenta ou argumentos GitHub não permitidos.',403);return this.repository.call(name,args,context);}
     if(!['studio_catalog','studio_read','studio_propose','studio_objects','studio_object_propose'].includes(name))throw new AppError('Ferramenta Roblox não permitida.',403);
     if(!validToolArgs(teamStudioTools(context?'developer':'coordinator').find(t=>t.name===name),args))throw new AppError('Ferramenta ou argumentos não permitidos.',403);
     if(context)this.coordinated(context.member,context.boot,context.taskId,{proposal:['studio_propose','studio_object_propose'].includes(name)});
@@ -93,7 +96,7 @@ export class TeamStudio{
     return{selection,operations,leases,reservations:this.work.state(),scope:'central-reference',distributedWrites:false,construction:this.gateway?.construction?.state()??null};
   }
   assertReview(op){
-    const b=op.metadata.team;this.ready(b.shareId);
+    if(op.metadata.kind==='repository')return this.repository.assertReview(op);const b=op.metadata.team;this.ready(b.shareId);
     if(b.workId)this.work.assert(b.workId,b.taskId,b.shareId,b.structure?'@structure':op.metadata.id);
     const member=this.database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(b.memberId),task=this.database.db.prepare('SELECT * FROM tasks WHERE id=?').get(b.taskId);
     if(!member||member.boot!==b.boot||member.generation!==b.generation||member.seen<=0||this.database.clock()-member.seen>=45000||!task||task.owner!==member.id||task.boot!==b.boot||task.generation!==b.generation||!['running','completed'].includes(task.status))throw new AppError('Autor ou tarefa deixou de ser válido. Solicite nova proposta.',409);

@@ -1,3 +1,4 @@
+import{REPOSITORY_TOOLS}from'../github/tools.mjs';
 import {MEMORY_TOOLS} from '../memory.mjs';
 const schema=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const string=(description,maxLength=200)=>({type:'string',description,maxLength});
@@ -9,7 +10,7 @@ export const ROBLOX_TOOLS=[
   {name:'studio_read',description:'Lê conteúdo e hash atual pelo ID do catálogo. Leia antes de propor.',inputSchema:schema({id:string('Identidade local do script')})},
   {name:'studio_propose',description:'Altera fonte de Script, LocalScript ou ModuleScript existente. A construção automática revisa com a coordenadora e aplica quando autorizada; fora desse modo registra uma proposta para o humano. Confira status committed/ prepared. Use expectedHash da leitura; uma mudança posterior invalida a proposta.',inputSchema:schema({id:string('ID do script'),source:string('Novo código fonte completo',131072),expectedHash:string('SHA-256 da fonte lida',64),task:string('Motivo da alteração',2000),requestId:string('ID único desta proposta',100)})}
 ];
-export function toolsFor(role){return [...ROBLOX_TOOLS,...(role==='coordinator-local'?MEMORY_TOOLS:[])].filter(t=>role==='developer-local'||!['studio_propose','studio_object_propose','team_consult'].includes(t.name)).map(t=>({...t,annotations:{readOnlyHint:!['studio_propose','studio_object_propose','team_consult','memory_write'].includes(t.name),destructiveHint:false,openWorldHint:t.name==='team_consult',idempotentHint:t.name!=='team_consult'}}));}
+export function toolsFor(role){return [...ROBLOX_TOOLS,...REPOSITORY_TOOLS,...(role==='coordinator-local'?MEMORY_TOOLS:[])].filter(t=>role==='developer-local'||!['studio_propose','studio_object_propose','repository_propose','team_consult'].includes(t.name)).map(t=>({...t,annotations:{readOnlyHint:!['studio_propose','studio_object_propose','repository_propose','team_consult','memory_write'].includes(t.name),destructiveHint:false,openWorldHint:t.name==='team_consult',idempotentHint:t.name!=='team_consult'}}));}
 export async function serveMcp(message,gateway,role,team){
   const id=message?.id??null;
   const result=value=>({jsonrpc:'2.0',id,result:value});
@@ -30,7 +31,7 @@ export async function serveMcp(message,gateway,role,team){
     else if(tool.name==='team_consult')response=await team.consult(args.question);
     else {
       let coordination;
-      if(['studio_propose','studio_object_propose'].includes(tool.name) && team){const job=team.assertCoordinated();coordination={job,assert:()=>{if(team.assertCoordinated()!==job)throw new Error('A tarefa mudou durante a proposta.');}};}
+      if((['studio_propose','studio_object_propose','repository_propose'].includes(tool.name)||tool.name.startsWith('repository_')&&role==='developer-local') && team){const job=team.assertCoordinated();coordination={job,assert:()=>{if(team.assertCoordinated()!==job)throw new Error('A tarefa mudou durante a proposta.');}};}
       response=await gateway.callAgent(tool.name,args,role,coordination);
     }
     return result({content:[{type:'text',text:JSON.stringify(response)}]});

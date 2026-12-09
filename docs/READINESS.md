@@ -1,4 +1,4 @@
-# Estado para uso da equipe — 0.15
+# Estado para uso da equipe — 0.16
 
 O programa reúne uma coordenadora compartilhada, 1/2/3 desenvolvedoras, consulta/revisão automáticas, construção central autorizada, reservas, chats privados, memória, versões, recuperação portátil e seleção de provedor/modelo/esforço. [Uso, provas e limites](COMPLETION_015.md).
 
@@ -11,6 +11,7 @@ O programa reúne uma coordenadora compartilhada, 1/2/3 desenvolvedoras, consult
 | Recuperação | DataStores padrão por versão, cópia anterior, confirmação humana; teste autenticado sintético | Ordered DataStores sem contrato equivalente não são restaurados. Captura do universo ativo não é atômica. |
 | Arquivos | Assets com inspeção recursiva, pastas acompanhadas e cópia restaurada sem sobrescrever | Arquivos inacessíveis/opacos e dependências desconhecidas ficam no relatório; monitoramento exige aplicativo aberto. |
 | Provedores | Codex e Gemini/Antigravity com contas reais, continuidade da conversa | API Gemini opcional sem chave real fornecida. Modelos/esforços/cotas dependem da conta. |
+| GitHub/web | Branch privada, commits protegidos, coordenação automática, base HTML5, prévia e ZIP; provedores reais exercitaram fixture REST simulada | Conectar token próprio no aplicativo e validar REST real no repositório escolhido. Build/SDK/aprovação CrazyGames não são certificados pela prévia. [Guia](GITHUB_CRAZYGAMES_016.md). |
 | Equipe/distribuição | Invariantes automatizados e instalador local | Amigos/PCs/contas independentes, publicação e uso prolongado com Diego; assinatura adiada sem certificado. |
 
 Publicação do aplicativo e versão para jogadores são separadas da construção no Studio. Simulações não certificam as validações externas.

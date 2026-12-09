@@ -2,7 +2,7 @@
 
 Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex/ChatGPT, Antigravity/Google, Gemini por API e proteção das alterações no Roblox Studio.
 
-## Prévia 0.15
+## Prévia 0.16
 
 - Escolha de provedor, modelo e esforço por papel: Codex, Antigravity com login oficial Google ou Gemini por API. Desenvolvedora local e coordenadora única configurada na central; consulta automática também entre provedores. [Conexões e limites](docs/MODELS.md).
 - Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
@@ -15,6 +15,8 @@ Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma ú
 Publicado/Team Create permite construção pelo Studio central autorizado; scripts abertos usam comparação editor/Source, mesclagem de três vias e reserva mantida enquanto Draft aguarda commit no Studio. Publicar versão para os jogadores é separado. [Como usar e limites](docs/CONSTRUCTION_014.md). Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. As validações independentes continuam pendentes. [Critérios restantes](docs/READINESS.md).
 
 A versão 0.15 amplia o catálogo para 349 classes públicas, mescla alterações independentes, recupera comprovantes assinados persistentes, restaura valores de DataStore por versão e acompanha pastas externas. [Procedimento, provas e limites de plataforma](docs/COMPLETION_015.md).
+
+GitHub e jogos web: conexão com token protegido, repositórios privados, branch de trabalho, consulta/revisão automática das IAs, commits sem force-push, base HTML5, prévia isolada e ZIP para revisão antes do envio ao CrazyGames. [Passo a passo e limites](docs/GITHUB_CRAZYGAMES_016.md). A conexão REST com token real ainda depende da configuração da conta no aplicativo; testes controlados não a substituem.
 
 ## Instalar e começar
 

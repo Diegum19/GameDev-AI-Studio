@@ -1,3 +1,17 @@
+# Continuidade — prévia 0.16
+
+## GitHub, jogos web e correção de encerramento
+
+Diego pediu em 09/12/2026 a conexão GitHub para futuros jogos CrazyGames. Entregues token fine-grained cifrado por jogo, API fixa, repositório privado, branch codex/, HEAD/leituras por tarefa, commit em lote com force=false, reserva/journal/snapshots e conferência de ancestralidade sem reenvio. Coordenadora única consulta/revisa automaticamente; apoio somente leitura. Funciona sem Studio. Há interface em três áreas, editor/revisão, base HTML5 com adaptador opcional SDK v3, conferência de arquivos, prévia Electron isolada e exportação ZIP. Não executa comandos/workflows/builds do repo, faz merge ou publica. Outro repositório exige outro espaço. Token fora de IAs/estado/portátil/prévia; autorização não reaproveitada após reabrir.
+
+244 testes passaram: reservas, privacidade, correlação, persistência, GitHub, portabilidade e arquivos, incluindo eventos recebidos durante captura lenta. Hub e REST GitHub foram simulados; nenhum colaborador independente foi validado. Codex e Gemini/Antigravity reais fizeram consulta/revisão e um commit exato em fixture REST simulada (seis verificações). Electron/DPAPI/HTTP/ZIP/janela isolada reais: 13 verificações, tamanhos 720/1000/1440; conta/REST GitHub simulados. Conector desta conversa conferiu Diegum19/GameDev-AI-Studio privado, sem escrita remota. Falta token próprio do aplicativo/repositório escolhido para validar o REST real. Não afirmar que a credencial do Codex foi transferida ao programa.
+
+O usuário mostrou ERR_STREAM_WRITE_AFTER_END durante encerramento do teste Electron. Corrigidos publish após fechamento, descarte/tratamento de streams encerrados e espera de trabalho nativo antes de fechar prévias. Sete testes HTTP passaram, incluindo EventSource aberto e fechamento durante trabalho nativo; a prova Electron completa terminou com exit 0 após a correção. Somente o processo próprio do teste com diálogo antigo foi encerrado, sem parar a instalação do usuário. Evidências: 016-tests-final.log, 016-shutdown-tests.log, 016-repository-models.json, 016-github-ui.json e 016-ui-verified-final.log. [Fluxo e limites](GITHUB_CRAZYGAMES_016.md). Publicação/assinatura/testes com amigos e uso prolongado continuam com Diego. Limitações Roblox da 0.15 permanecem documentadas.
+
+A conferência do ASAR final aprovou 96 arquivos de fontes/avisos e o runtime oficial. O executável abriu e reabriu uma cópia isolada do perfil de teste 0.15: identidade, correlação privada, preferências, nome, backup/cópia e cifragem preservados, conta ChatGPT nativa conectada, escrita desabilitada e inventários 11/8/5. Mais 21 testes focados passaram após excluir também arquivos GitHub de credenciais dos anexos/pastas/caminhos editáveis. Evidências: 016-package-proof.json, 016-migration-proof.json e 016-credential-tests.log. Montagem anterior interrompida antes da entrega para incluir essa última proteção; usar somente o resultado de 016-build-final.log, conferir o payload e CRC antes de preservar o instalador.
+
+---
+
 # Continuidade — prévia 0.15
 
 ## Edição e recuperação protegidas

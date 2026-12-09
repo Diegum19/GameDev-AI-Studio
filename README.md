@@ -2,11 +2,12 @@
 
 Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex/ChatGPT, Antigravity/Google, Gemini por API e proteção das alterações no Roblox Studio.
 
-## Prévia 0.16
+## Prévia 0.17
 
 - Escolha de provedor, modelo e esforço por papel: Codex, Antigravity com login oficial Google ou Gemini por API. Desenvolvedora local e coordenadora única configurada na central; consulta automática também entre provedores. [Conexões e limites](docs/MODELS.md).
-- Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
+- Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, Terrain, revisões e testes.
 - Consulta automática à coordenadora antes de cada tarefa, ajuda e retomada. Sala da equipe, chats privados separados, memória compartilhada com revisões e reservas temporárias com fila.
+- Terrain pelas IAs com caixas, elipsoides, alturas interpoladas, pintura e água; regiões protegidas por comparação dos voxels/paleta, versões e comprovante persistente. Drafts têm conferência automática e retomada com nova consulta, sem repetir escritas. [Guia e limites](docs/TERRAIN_DRAFTS_017.md).
 - Leitura, criação e edição revisada de Script, LocalScript e ModuleScript; modelos, peças e outras classes permitidas por planos tipados. Scripts novos de servidor/cliente começam desativados. Com construção autorizada por Studio, a coordenadora revisa cada alteração e o executor central aplica automaticamente; humanos acompanham e testam com Play.
 - Identidade persistida no arquivo, associação humana entre sessões, histórico/restauração por nova proposta, proteção de recursos, AST Luau com grafo/ciclos, movimentação e restauração de propriedades; comprovante nativo e recuperação humana com barreira de término, sem reenviar.
 - Jogos isolados, dados cifrados com chave protegida pelo Windows, pacote portátil com senha, backups integrais do arquivo salvo e anexos externos. Captura autenticada de DataStores pelo Studio, inventário/download automático de assets e pastas externas com relatório de cobertura.

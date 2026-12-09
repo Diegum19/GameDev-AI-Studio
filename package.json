@@ -1,6 +1,6 @@
 {
   "name": "gamedev-ai-studio",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Colaboração para desenvolver jogos com Codex",
   "private": true,
   "type": "module",

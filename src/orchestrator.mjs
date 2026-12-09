@@ -91,7 +91,7 @@ export class Orchestrator {
         context=`Você consultou a coordenadora automaticamente e recebeu esta resposta:\n${result.answer}\nAgora atenda a tarefa original. Se precisar discutir mais, use team_consult; a resposta retornará a esta sessão. Propostas seguem o modo de construção autorizado; confira o status devolvido pelas ferramentas.\n\n`;
       }
       await this.say(conversation,conversation==='private'?'Desenvolvedora':'Coordenadora',`${context}Mensagem do humano:\n${text}`,requestId);
-      this.store.finishJob(requestId);
+      if(!this.draftContinuations?.park(requestId))this.store.finishJob(requestId);
     }catch(e){this.store.finishJob(requestId,e.message);}
     finally{if(conversation==='private'){this.activeDeveloperJob=null;this.phase=null;}this.modelJobs.delete(requestId);this.active--;this.publish('state',{});}
   }

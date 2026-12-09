@@ -1,3 +1,19 @@
+# Continuidade — prévia 0.17
+
+## Terrain pelas IAs e Drafts com retomada automática
+
+Em 09/12/2026 Diego autorizou Terrain e redução de intervenções nos Drafts. Implementados pincéis limitados por região, canais de material/ocupação/água, comparação de voxels e paleta, pré-imagem versionada antes do despacho, reserva e comprovante HMAC persistente; restauração por nova proposta. Coordenadora/apoio só leem; desenvolvedora passa por consulta e revisão automática. Incerteza de Terrain/estrutura bloqueia também outra sessão do mesmo jogo.
+
+Drafts têm estado de espera, monitor somente leitura, conferência automática de editor/Source/comprovante, liberação e retomada única com nova consulta/leitura. Inclui commit antes de estacionar, privacidade por sala, mudança de autorização e substituição do pedido por nova mensagem. Nenhum commit privilegiado ou reenvio de escrita. Reinícios/revogações que encerram o contexto exigem nova tarefa; o comprovante continua recuperável.
+
+269 testes automatizados passaram na versão final, incluindo interrupção de retomadas e leitura resumida de Terrain; nenhuma falha, teste ignorado ou cancelado. Resultado em 017-all-tests-final.log.
+
+Provas: Studio oficial no laboratório descartável publicado (136144147892210/10782267904) com relevo, água, pintura, alturas parciais, concorrência, resposta perdida e restauração integral. Codex gpt-6.2-sol e Gemini gemini-4-hydrogen pelo Antigravity reais fizeram consulta/revisão/aplicação de oito voxels; região restaurada. Electron/DPAPI/HTTP reais conferiram painel, prévias, restauração e Drafts em 720/1000/1440; Studio/IA simulados nessa prova visual. As simulações de equipe não validam amigos/contas/PCs independentes. Evidências: .local/017-terrain-native-proof.json, 017-terrain-models.json, 017-terrain-ui-proof.json e 017-all-tests-final.log. [Guia, uso e limites](TERRAIN_DRAFTS_017.md).
+
+Publicação, certificado de assinatura, teste com amigos e estabilidade prolongada continuam com Diego. Commit/conflitos de Draft ainda são feitos no Roblox Studio. GitHub REST ainda depende do token próprio configurado no aplicativo. Não afirmar que o programa não tem mais limites de plataforma. Preparação do instalador local 0.17 em andamento; só entregar após conferir fonte no ASAR, migração isolada, payload, CRC e SHA-256. Perfil real e repositório remoto preservados.
+
+---
+
 # Continuidade — prévia 0.16
 
 ## GitHub, jogos web e correção de encerramento

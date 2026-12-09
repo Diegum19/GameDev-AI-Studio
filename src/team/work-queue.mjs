@@ -41,10 +41,11 @@ export class WorkQueue {
   public(row){
     if(!row)return null;
     const instructions={waiting:'Aguarde sua vez. Não prepare código; o programa retomará a tarefa com nova consulta e leitura após liberar.',granted:'Reserva temporária concedida. Leia a fonte atual antes de propor.',review:'Proposta aguardando revisão humana; o recurso permanece reservado.',blocked:'Escrita em andamento ou resultado incerto. Não prepare nem aplique outra alteração.',expired:'Reserva expirada; a proposta antiga não pode ser aplicada.',released:'Etapa concluída e recurso liberado.',canceled:'Reserva cancelada; consulte a coordenadora antes de iniciar outra etapa.'};
-    return{id:row.id,label:row.label,status:row.status,expires:row.expires,waiting:row.status==='waiting',instruction:instructions[row.status]??'Reserva indisponível.'};
+    const waitingDraft=row.status==='blocked'&&this.operations(row).some(o=>o.status==='uncertain'&&JSON.parse(o.metadata).phase==='draft-awaiting-commit');
+    return{id:row.id,label:row.label,status:row.status,waitingDraft,expires:row.expires,waiting:row.status==='waiting',instruction:waitingDraft?'Draft aguarda commit no Studio. A conferência e a retomada são automáticas; não repita a escrita.':instructions[row.status]??'Reserva indisponível.'};
   }
   assert(id,task,share,script){const row=this.db.prepare('SELECT * FROM work_queue WHERE id=?').get(id);if(row?.status==='blocked')throw new AppError('Resultado incerto: recurso continua bloqueado, sem liberação automática.',409);if(!row||row.task!==task||row.share!==share||!active.includes(row.status)||row.status==='blocked'||row.expires<=this.database.clock()||!JSON.parse(row.keys).includes('script:'+script)&&!JSON.parse(row.keys).includes('script:@structure'))throw new AppError('Reserva de trabalho encerrada ou aguardando a vez. Solicite nova etapa.',409);return row;}
-  park(member,boot,taskId){return this.database.transaction(()=>{const task=this.database.ownedTask(member,taskId,boot),row=this.forTask(taskId);if(task.status==='waiting-resource')return{waiting:true};if(task.status!=='running'||row?.status!=='waiting')throw new AppError('Tarefa sem espera de recurso.',409);this.db.prepare("UPDATE tasks SET status='waiting-resource',updated=? WHERE id=?").run(this.database.clock(),taskId);this.database.event(member.id,'task');return{waiting:true};});}
+  park(member,boot,taskId){return this.database.transaction(()=>{const task=this.database.ownedTask(member,taskId,boot),row=this.forTask(taskId);if(task.status==='waiting-resource')return{waiting:true};const drafted=row&&this.operations(row).some(o=>['uncertain','committed'].includes(o.status)&&JSON.parse(o.metadata).editorProof);if(task.status!=='running'||row?.status!=='waiting'&&!drafted)throw new AppError('Tarefa sem espera de recurso.',409);this.db.prepare("UPDATE tasks SET status='waiting-resource',updated=? WHERE id=?").run(this.database.clock(),taskId);if(drafted)this.db.prepare("UPDATE work_queue SET status='blocked' WHERE id=?").run(row.id);this.database.event(member.id,'task');return{waiting:true};});}
   reconcile(){
     let changes=0;this.database.transaction(()=>{
       const now=this.database.clock();
@@ -53,6 +54,7 @@ export class WorkQueue {
         let status=row.status==='blocked'?'granted':row.status;
         if(this.uncertain(row))status='blocked';
         else if(row.share!==this.studio.share?.id||!member||member.revoked||member.boot!==row.boot||member.generation!==row.generation||!member.seen||now-member.seen>=45000||!task||['failed','interrupted'].includes(task.status))status='canceled';
+        else if(task.status==='waiting-resource'&&ops.some(o=>JSON.parse(o.metadata).editorProof)&&ops.every(o=>o.status==='committed'))status=this.studio.gateway?.construction?.state().enabled?'waiting':'blocked';
         else if(row.status!=='waiting'&&row.expires<=now)status='expired';
         else if(task.status==='completed')status=ops.some(o=>o.status==='prepared')?'review':'released';
         if(status!==row.status){this.db.prepare('UPDATE work_queue SET status=? WHERE id=?').run(status,row.id);changes++;if(['canceled','expired'].includes(status)&&task?.status==='waiting-resource')this.db.prepare("UPDATE tasks SET status='interrupted',error='Reserva encerrada; confira o histórico antes de reenviar.' WHERE id=?").run(task.id);}

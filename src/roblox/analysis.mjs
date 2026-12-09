@@ -1,3 +1,4 @@
+import{symbolicDependencies}from'./symbolic.mjs';
 import {spawn} from 'node:child_process';import {readFile} from 'node:fs/promises';import {resolve} from 'node:path';import {createHash} from 'node:crypto';import {AppError} from '../errors.mjs';
 const binding=n=>n?.local?binding(n.local):n?.type==='AstLocal'?n.name+'@'+n.location:null;
 export class LuauAnalysis{
@@ -8,7 +9,7 @@ export class LuauAnalysis{
   if(manifest.sha256!=='e9d2ebab0d3ce8e2acd9b8ade24f62cf83a59f672aa6bffa394fd06c125608e9'||createHash('sha256').update(binary).digest('hex')!==manifest.sha256)throw new AppError('Analisador Luau alterado.',409);
   return new Promise((resolveResult,reject)=>{const child=spawn(resolve(this.root,'luau-ast.exe'),['-'],{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false}),parts=[];let size=0,error='',done=false;const timer=setTimeout(()=>{child.kill();finish(new AppError('Análise excedeu o prazo.',408));},5000);const finish=(e,value)=>{if(done)return;done=true;clearTimeout(timer);e?reject(e):resolveResult(value);};child.on('error',e=>finish(e));child.stdout.on('data',b=>{size+=b.length;if(size>12*1024*1024){child.kill();finish(new AppError('AST excedeu o limite.',413));}else parts.push(b);});child.stderr.on('data',b=>{if(error.length<10000)error+=b.toString();});child.on('close',code=>{if(code!==0)return finish(null,{available:true,valid:false,diagnostics:error.slice(0,10000)});try{finish(null,{available:true,valid:true,ast:JSON.parse(Buffer.concat(parts)),version:manifest.version});}catch{finish(new AppError('Resposta do analisador inválida.',502));}});child.stdin.on('error',e=>finish(e));child.stdin.end(source);});
  }
- async inspect(source,path){const parsed=await this.parse(source);if(!parsed.available||!parsed.valid)return parsed;return{available:true,valid:true,version:parsed.version,...analyzeAst(parsed.ast,path)};}
+ async inspect(source,path,context){const parsed=await this.parse(source);if(!parsed.available||!parsed.valid)return parsed;const base=analyzeAst(parsed.ast,path),extra=symbolicDependencies(parsed.ast,path,context),dependencies=[...base.dependencies.filter(d=>!extra.covered.includes(d.location)),...extra.dependencies],unresolved=[...base.unresolved.filter(u=>!(u.kind==='require-dinâmico'&&extra.covered.includes(u.location))),...extra.unresolved];return{available:true,valid:true,version:parsed.version,...base,dependencies:[...new Map(dependencies.map(d=>[JSON.stringify([d.path,d.assetId,d.location]),d])).values()],unresolved:[...new Map(unresolved.map(u=>[JSON.stringify(u),u])).values()],partial:unresolved.length>0,staticExports:extra.staticExports,assets:extra.assets,queries:extra.queries};}
 }
 
 // Scope references are linked by the parser's declaration locations, not by name searches.

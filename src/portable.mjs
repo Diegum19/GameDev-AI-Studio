@@ -60,6 +60,7 @@ export function restoreDatabase(owner,snapshot){
 export async function capturePortable(service,project){
   if(!service.security.databaseEncrypted)throw new AppError('Exporte pelo aplicativo Windows com proteção de dados ativa.',409);
   const snapshot={version:1,project:{name:project.name},created:Date.now(),local:snapshotDatabase(service.store.db),team:service.team.hub?snapshotDatabase(service.team.hub.database.db):null,host:service.team.config?.mode==='host'?{id:service.team.config.credentials.memberId,name:service.team.config.name}:null,files:[],coverage:{nativeLogin:false,remoteCredentials:false,remoteHistory:service.team.config?.mode==='developer'?'Mantido na central; não incluído neste computador.':'Incluído quando presente na central.',playerData:'Somente exports anexados pelo humano; não consulta DataStores automaticamente.'}};
+  const links=snapshot.local.tables.find(t=>t.name==='external_sources');if(links){const path=links.columns.indexOf('path')+1,enabled=links.columns.indexOf('enabled')+1;for(const row of links.rows){row[path]='';row[enabled]=0;}}
   const drafts=snapshot.local.tables.find(t=>t.name==='editor_drafts');
   if(drafts){const resource=drafts.columns.indexOf('resource')+1,source=drafts.columns.indexOf('source')+1;for(const row of drafts.rows)row[source]=service.editor.decode(row[resource],row[source]);}
   const ready={backups:service.store.db.prepare('SELECT * FROM place_backups').all(),copies:service.store.db.prepare('SELECT * FROM place_copies').all()};
@@ -78,6 +79,7 @@ export async function restorePortable(service,snapshot,{dataDir,secureFiles}){
   for(const copy of rows(copies).filter(r=>r.status==='ready')){const row=rows(backups).find(b=>b.id===copy.backup);if(!row||!names.has(`place-backups/restored/${copy.id}.${row.format}`))throw new AppError('Pacote sem cópia restaurada.');}
   for(const row of rows(snapshot.local?.tables?.find(t=>t.name==='attachments')).filter(r=>r.status==='ready')){const file=files.find(f=>f.path==='attachments/'+row.id+'.blob');if(!file||file.hash!==row.hash||file.bytes.length!==row.size)throw new AppError('Pacote sem anexo externo completo e íntegro.');}
   restoreDatabase(service.store,snapshot.local);
+  service.store.db.exec("UPDATE external_sources SET path='',enabled=0");
   service.store.db.exec("UPDATE construction_settings SET enabled=0,revision=revision+1");
   const drafts=service.store.db.prepare('SELECT * FROM editor_drafts').all();for(const row of drafts)service.store.db.prepare('UPDATE editor_drafts SET source=? WHERE resource=?').run(service.editor.encode(row.resource,row.source),row.resource);
   service.store.db.exec("DELETE FROM sessions;UPDATE jobs SET status='interrupted',error='Recuperação portátil: tarefa antiga não será repetida.' WHERE status='running';UPDATE write_operations SET status='uncertain',error='Recuperado durante envio; reconciliação obrigatória.' WHERE status='applying'");

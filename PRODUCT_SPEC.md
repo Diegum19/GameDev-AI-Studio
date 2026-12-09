@@ -11,7 +11,7 @@
 
 ## Decisão posterior — 08/12/2026
 
-Diego autorizou construção e aplicação automática pelas desenvolvedoras em lugares publicados/Team Create. A única coordenadora consulta/revisa automaticamente; o humano dá ideias, acompanha e testa com Play. Este requisito substitui aprovação humana por alteração: a autorização é por projeto/Studio, com executor central, fontes compartilhadas fechadas, CAS, reservas, versões e bloqueio de incerteza. Publicação para jogadores continua separada. Provas com contas/PCs independentes não foram substituídas por simulações. Procedimento e limites atuais: [Construção 0.14](docs/CONSTRUCTION_014.md); o planejamento histórico abaixo permanece como origem.
+Diego autorizou construção e aplicação automática pelas desenvolvedoras em lugares publicados/Team Create. A única coordenadora consulta/revisa automaticamente; o humano dá ideias, acompanha e testa com Play. Este requisito substitui aprovação humana por alteração: a autorização é por projeto/Studio, com executor central, comparação das camadas editor/Source, CAS, reservas, versões e bloqueio de incerteza. Publicação para jogadores continua separada. Provas com contas/PCs independentes não foram substituídas por simulações. Edição/recuperação atualizadas: [Conclusão 0.15](docs/COMPLETION_015.md). Procedimento e limites atuais: [Construção 0.14](docs/CONSTRUCTION_014.md); o planejamento histórico abaixo permanece como origem.
 
 ## 1. Instrução inicial ao Codex
 

@@ -2,7 +2,7 @@
 
 Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex/ChatGPT, Antigravity/Google, Gemini por API e proteção das alterações no Roblox Studio.
 
-## Prévia 0.13
+## Prévia 0.15
 
 - Escolha de provedor, modelo e esforço por papel: Codex, Antigravity com login oficial Google ou Gemini por API. Desenvolvedora local e coordenadora única configurada na central; consulta automática também entre provedores. [Conexões e limites](docs/MODELS.md).
 - Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, revisões e testes.
@@ -12,7 +12,9 @@ Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma ú
 - Jogos isolados, dados cifrados com chave protegida pelo Windows, pacote portátil com senha, backups integrais do arquivo salvo e anexos externos. Captura autenticada de DataStores pelo Studio, inventário/download automático de assets e pastas externas com relatório de cobertura.
 - Instalador com Codex 0.172.0 e analisador Luau 0.749 oficiais verificados. Atualização automática preparada com assinatura obrigatória; assinatura comercial ainda indisponível, portanto instalação automática bloqueada.
 
-Publicado/Team Create permite construção pelo Studio central autorizado; scripts compartilhados abertos ou com fontes divergentes são recusados. Publicar versão para os jogadores é separado. [Como usar e limites](docs/CONSTRUCTION_014.md). Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. As validações independentes continuam pendentes. [Critérios restantes](docs/READINESS.md).
+Publicado/Team Create permite construção pelo Studio central autorizado; scripts abertos usam comparação editor/Source, mesclagem de três vias e reserva mantida enquanto Draft aguarda commit no Studio. Publicar versão para os jogadores é separado. [Como usar e limites](docs/CONSTRUCTION_014.md). Validação com contas e computadores independentes será feita com os amigos; processos locais não substituem esse teste. As validações independentes continuam pendentes. [Critérios restantes](docs/READINESS.md).
+
+A versão 0.15 amplia o catálogo para 349 classes públicas, mescla alterações independentes, recupera comprovantes assinados persistentes, restaura valores de DataStore por versão e acompanha pastas externas. [Procedimento, provas e limites de plataforma](docs/COMPLETION_015.md).
 
 ## Instalar e começar
 
@@ -20,9 +22,9 @@ Baixe o instalador Windows x64 e confira SHA256SUMS.txt na [Release privada](htt
 
 1. Abra **Configuração guiada** para conectar sua IA e conferir Studio/rede. Em **Modelos e esforço**, escolha os provedores; Gemini pelo Antigravity reutiliza o login Google. A API Gemini é opcional e exige sua chave protegida.
 2. Em **Seus jogos**, crie ou abra o espaço do jogo. Cada espaço tem conversas, equipe, cofres e chave próprios.
-3. Abra **Roblox e alterações → Conexão e reservas**, selecione o Studio de referência e use um lugar local descartável para escrita.
+3. Abra **Roblox e alterações → Conexão e reservas**, selecione o Studio correto e autorize o projeto. Comece com um lugar descartável para conferir o fluxo.
 4. Envie uma tarefa em **Minha desenvolvedora**. Ela consulta a coordenadora automaticamente; acompanhe a discussão em **Sala da equipe**.
-5. Confira as propostas em **Revisões** ou **Objetos**, leia autoria, motivo e diferenças e aprove a operação específica.
+5. Habilite **Permitir construção neste Studio** para execução com revisão automática da coordenadora. Em **Revisões** e **Objetos**, acompanhe autoria, motivo e diferenças; sem construção habilitada, aprove cada proposta pela interface.
 
 A coordenadora da equipe é única. Seu chat privado com ela é outra conversa com a mesma IA. A coordenadora consulta o Studio e mantém decisões; não possui ferramenta de propor ou aplicar código.
 

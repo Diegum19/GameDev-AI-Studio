@@ -1,3 +1,19 @@
+# Continuidade — prévia 0.15
+
+## Edição e recuperação protegidas
+
+Autorizado concluir os pontos restantes preservando reservas e privacidade. Usuário confirmou que não tem chave Gemini e escolheu Gemini pelo Antigravity. Publicação, assinatura e testes prolongados/com amigos continuam com Diego.
+
+Entregues: catálogo derivado da API oficial (349 classes, 336 criáveis, 3.957 propriedades herdadas), consulta de tipos/enums, CAS editor/Source com documento aberto, mesclagem de três vias e rascunhos locais. Draft sem commit permanece incerto/reservado; o MCP real não tem capacidade RobloxScript para GetDrafts/CommitEdits. Não afirmar commit automático ou validação entre colaboradores independentes.
+
+Análise abstrata de loaders/imports/nomes calculados e observações de tags/ValueBase sem executar código. Marcador persistente HMAC para comprovante de fontes sem replay; provas ausentes/duplicadas/adulteradas bloqueiam. Restauração humana de DataStore padrão por UpdateAsync/version/value/metadata/userIds, cópia anterior e comprovante em metadata. Ordered DataStores não recebem restauração sem versão. Assets com inspeção recursiva LZ4/ZSTD/XML limitada; pastas externas acompanhadas com versões e recuperação em pasta nova. Portátil desativa caminhos/monitoramento no outro PC.
+
+230 testes passaram, incluindo reservas, privacidade, correlação e persistência. Studio real: seis verificações de tipos, documento aberto, CAS, mesclagem e perda de resposta/recibo com reinício do gateway; fixture própria removida. DataStore real: seis verificações em namespace sintético novo, sem jogadores reais. Codex/Gemini pelo Antigravity: contas reais e continuidade/coordenação/privacidade/persistência. Evidências privadas: 015-tests-verified.log, 015-editor-native.json, 015-data-native.json, 015-providers-native.json. Reinício físico da VM e colaboradores independentes não foram realizados nessa prova nativa. [Procedimentos e limites](COMPLETION_015.md).
+
+Interface Electron/DPAPI: 16 verificações, 720/1000/1440, incluindo camadas editor/Source, mesclagem, catálogo, pastas e revisão/recuperação de valores; Studio/DataStore explicitamente simulados nesta prova. Instalador local 0.15.0: 288190388 bytes, SHA-256 e6474557e00954d10f28876b714860695cf5cce0eda95b39f8b97b284c97e421, preservado em .local/release-0.15.0. Fontes/avisos: 90 arquivos do ASAR conferidos; runtime oficial verificado; CRC/81 arquivos aprovado. Executável abriu/reabriu cópia isolada de perfil de teste 0.14, preservando identidade, correlação, preferências, nome, backups/cópias e proteção em disco; conta ChatGPT real conectada, ferramentas 8/6/3, escrita desabilitada. Sem instalar sobre o perfil real ou publicar. Provas: 015-completion-ui.json, 015-package-proof.json, 015-migration-proof.json e 015-installer.json.
+
+---
+
 # Continuidade — prévia 0.14
 
 ## Construção automática autorizada no publicado

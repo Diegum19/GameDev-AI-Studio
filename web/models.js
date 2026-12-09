@@ -1,5 +1,5 @@
 const effortNames={none:'Sem raciocínio adicional',minimal:'Mínimo',low:'Baixo',medium:'Médio',high:'Alto',xhigh:'Extra alto',max:'Máximo'};
-const providerNames={codex:'Codex · conta ChatGPT',gemini:'Gemini · chave de API',antigravity:'Antigravity · conta Google'};
+const providerNames={codex:'Codex · conta ChatGPT',gemini:'Gemini API · chave opcional',antigravity:'Gemini / Antigravity · conta Google'};
 export function createModelsUI({api,notice,element,showView}){
  const $=s=>document.querySelector(s);let state,loading=false;const catalogs={};const roles=['developer','coordinator'];
  const provider=role=>$('#provider-'+role).value;

@@ -8,6 +8,8 @@ import {startServer} from '../src/server.mjs';
 class FakeCodex extends EventEmitter{
   calls=[];async account(){return{type:'chatgpt'};}async thread(p){return p.existing??p.role;}async say(thread,text){this.calls.push({thread,text});return `Resposta de ${thread}`;}async close(){}
 }
+
+test('recuperação de jogadores e pastas externas exige superfície humana autenticada',async t=>{const dir=mkdtempSync(join(tmpdir(),'gamedev-recovery-http-')),client=new FakeCodex();let agents=[];let gateway;Object.defineProperty(client,'gateway',{get:()=>gateway,set:v=>{gateway=v;agents.push(v.token);}});const app=await startServer({dataDir:dir,client});t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});assert.equal(agents.length,2);assert.equal((await fetch(app.origin+'/data-recovery.js')).status,200);for(const path of ['/api/data-recovery/plans','/api/attachments/folders']){assert.equal((await fetch(app.origin+path)).status,401);for(const token of agents)assert.equal((await fetch(app.origin+path,{headers:{Authorization:'Bearer '+token}})).status,401);assert.equal((await fetch(app.origin+path,{headers:{Authorization:'Bearer '+app.token}})).status,200);}assert.equal((await fetch(app.origin+'/api/objects/schema',{headers:{Authorization:'Bearer '+app.token}})).status,200);assert.equal((await fetch(app.origin+'/api/objects/schema',{headers:{Authorization:'Bearer '+app.token}})).headers.get('Cache-Control'),'no-store');});
 test('HTTP: autenticação, origem, decisão persistente e roteamento com privacidade',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'gamedev-http-'));const client=new FakeCodex();const app=await startServer({dataDir:dir,client});
   t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});

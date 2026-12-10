@@ -9,6 +9,10 @@
 
 > Este documento transfere o contexto essencial de uma longa conversa do ChatGPT para o Codex. Ele é a referência inicial de requisitos e decisões, não uma exportação literal do chat. Os projetos externos e suas licenças precisam ser verificados antes de reutilizar código. Os resultados anteriores descritos como relatados não equivalem a testes independentes da futura aplicação.
 
+## Imagens nas conversas — 09/12/2026
+
+Diego pediu fotos e prints, incluindo Ctrl+V, para orientar o desenvolvimento. Imagens devem chegar como entrada visual real ao provedor escolhido, acompanhar a mesma conversa ao trocar de provedor e manter privacidade entre integrantes/salas. A consulta automática à coordenadora não anexa imagens privadas à sala coletiva. Rascunhos também são separados por conversa. [Implementação e limites da 0.18](docs/CHAT_IMAGES_018.md).
+
 ## Destino adicional — 09/12/2026
 
 Diego solicitou conectar GitHub para futuros jogos web/CrazyGames. Implementar destino separado do Roblox, repositórios privados, credencial protegida por jogo e fora dos portáteis/IAs, consulta obrigatória e revisão automática da única coordenadora, branch de trabalho com commits sem force-push, prévia isolada e exportação do build. Publicação continua humana. Não apresentar simulação REST como conexão validada com token real. [Fluxo e limites](docs/GITHUB_CRAZYGAMES_016.md).

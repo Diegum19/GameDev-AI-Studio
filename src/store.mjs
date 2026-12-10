@@ -1,4 +1,5 @@
 import {ProjectMemory} from './memory.mjs';
+import {ChatImages,imageFingerprint,validateImages} from './chat-images.mjs';
 import {SecureDatabase} from './secure-database.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash } from 'node:crypto';
@@ -25,7 +26,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS write_operations(id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), resource TEXT NOT NULL, owner TEXT NOT NULL, generation INTEGER NOT NULL, status TEXT NOT NULL, before_source TEXT NOT NULL, after_source TEXT NOT NULL, before_hash TEXT NOT NULL, after_hash TEXT NOT NULL, metadata TEXT NOT NULL, error TEXT, created INTEGER NOT NULL);
       CREATE UNIQUE INDEX IF NOT EXISTS active_write ON write_operations(project,resource) WHERE status IN ('applying','uncertain');
     `);
-    this.memory=new ProjectMemory(this,{project:true});
+    this.images=new ChatImages(this);this.memory=new ProjectMemory(this,{project:true});
   }
   transaction(fn) {
     this.db.exec('BEGIN IMMEDIATE');
@@ -54,19 +55,21 @@ export class Store {
   }
   messages(conversation, user = 'local') {
     this.conversation(conversation,user);
-    return this.db.prepare('SELECT * FROM (SELECT rowid AS sequence,* FROM messages WHERE conversation=? ORDER BY rowid DESC LIMIT 200) ORDER BY sequence').all(conversation);
+    return this.db.prepare('SELECT * FROM (SELECT rowid AS sequence,* FROM messages WHERE conversation=? ORDER BY rowid DESC LIMIT 200) ORDER BY sequence').all(conversation).map(m=>({...m,images:this.images.metadata(m.id,conversation)}));
   }
-  startJob(id, conversation, text) {
+  startJob(id, conversation, text, images=[]) {
     this.conversation(conversation);
+    images=validateImages(images);
     return this.transaction(() => {
       const existing = this.db.prepare('SELECT * FROM jobs WHERE id=?').get(id);
       if (existing) {
-        if (existing.conversation !== conversation) throw new AppError('Identificador de tarefa já utilizado.',409);
+        const message=this.db.prepare("SELECT text FROM messages WHERE correlation=? AND sender='Você' ORDER BY rowid LIMIT 1").get(id);
+        if (existing.conversation !== conversation || message?.text!==text || imageFingerprint(this.images.inputs(id,conversation))!==imageFingerprint(images)) throw new AppError('Identificador de tarefa já utilizado.',409);
         return false;
       }
       if (this.db.prepare("SELECT 1 FROM jobs WHERE conversation=? AND status='running'").get(conversation)) throw new AppError('Aguarde a resposta em andamento.',409);
       this.db.prepare('INSERT INTO jobs VALUES (?,?,?,NULL)').run(id,conversation,'running');
-      this.addMessage(conversation,'Você',text,id);
+      const message=this.addMessage(conversation,'Você',text,id);this.images.put({message,room:conversation,owner:'local',task:id},images);
       return true;
     });
   }

@@ -67,7 +67,7 @@ export async function startTeamWorker({credentials,origin,name,dataDir,runtimeFa
       }
     }
   }
-  try{await client.request('/worker/hello',{worker:true,body:{boot}});}catch(e){await runtime.close();await server.close();throw e;}
+  try{await client.request('/worker/hello',{worker:true,body:{boot,capabilities:{chatImages:1}}});}catch(e){await runtime.close();await server.close();throw e;}
   setStatus('online');loopPromise=loop();
   const heartbeat=setInterval(()=>{if(!closing)client.request('/worker/heartbeat',{worker:true,body:{},timeout:10000}).catch(e=>{if(e.status===401)setStatus('revoked');});},15000);heartbeat.unref();
   return{client,runtime,boot,tools,get status(){return status;},get lastError(){return lastError;},get active(){return Number(!!mainTask)+Number(!!helpTask);},async close(){if(closing)return;closing=true;clearInterval(heartbeat);try{await client.request('/worker/disconnect',{worker:true,body:{},timeout:2000});}catch{}abort.abort();await runtime.close();await Promise.allSettled([...tasks,loopPromise]);await server.close();setStatus('offline');}};

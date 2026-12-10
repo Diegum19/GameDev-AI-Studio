@@ -18,7 +18,7 @@ export class DraftContinuations {
    if(store.db.prepare("SELECT 1 FROM messages WHERE conversation='private' AND sender='Você' AND rowid>? LIMIT 1").get(original.rowid)){store.db.prepare("UPDATE draft_continuations SET next_job='superseded' WHERE job=?").run(row.job);store.db.prepare("UPDATE jobs SET status='interrupted',error='Uma nova mensagem substituiu a retomada automática desta etapa.' WHERE id=?").run(row.job);continue;}
    const id=randomUUID(),text='Retomada automática após o Studio confirmar os Drafts da etapa anterior. Consulte a coordenadora novamente, releia o estado atual e continue somente o que falta. Não repita escritas, propostas ou objetos já concluídos. Se o pedido já estiver atendido, apenas informe o resultado.\nPedido original do humano:\n'+original.text;
    store.transaction(()=>{const r=store.db.prepare('UPDATE draft_continuations SET next_job=? WHERE job=? AND next_job IS NULL').run(id,row.job);if(!r.changes)return;store.db.prepare("UPDATE jobs SET status='resumed' WHERE id=? AND status='waiting-draft'").run(row.job);store.db.prepare("INSERT INTO jobs VALUES (?,'private','running',NULL)").run(id);store.addMessage('private','Sistema','Draft confirmado no Studio. A desenvolvedora retomará com nova consulta à coordenadora.',id);store.event('initial','draft.resumed',{job:row.job,next:id,resent:false});});
-   void o.run({conversation:'private',text,requestId:id}).catch(()=>{});break;
+   void o.run({conversation:'private',text,requestId:id,images:store.images.inputs(row.job,'private')}).catch(()=>{});break;
   }
  }
 }

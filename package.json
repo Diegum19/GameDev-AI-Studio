@@ -1,6 +1,6 @@
 {
   "name": "gamedev-ai-studio",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Colaboração para desenvolver jogos com Codex",
   "private": true,
   "type": "module",
@@ -11,6 +11,9 @@
     "start": "node src/server.mjs",
     "desktop": "electron .",
     "test": "node --test test/*.test.mjs",
+    "test:chat:images": "node --test test/chat-images.test.mjs",
+    "test:chat:images:ui": "electron scripts/prove-chat-images-ui.cjs",
+    "test:chat:images:native": "node scripts/prove-chat-images-native.mjs",
     "test:codex": "node scripts/prove-codex.mjs",
     "test:roblox": "node scripts/prove-roblox.mjs",
     "test:team": "node scripts/prove-team.mjs",
@@ -93,6 +96,7 @@
         "to": "codex-runtime",
         "filter": [
           "vendor/x86_64-pc-windows-msvc/bin/codex.exe",
+          "vendor/x86_64-pc-windows-msvc/bin/codex-code-mode-host.exe",
           "runtime-manifest.json",
           "LICENSE.txt",
           "NOTICE.txt"

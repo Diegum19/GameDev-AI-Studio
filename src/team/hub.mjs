@@ -1,4 +1,5 @@
 import {MEMORY_TOOLS,coordinatorMemory} from '../memory.mjs';
+import {MAX_CHAT_BODY} from '../chat-images.mjs';
 import {WORK_TOOLS} from './work-queue.mjs';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
@@ -36,7 +37,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       const task=database.db.prepare('SELECT * FROM tasks WHERE id=?').get(id);if(!task||task.status!=='queued'||stopping)return;
       const member=database.db.prepare('SELECT * FROM members WHERE id=? AND revoked=0').get(task.owner);if(!member)return;
       database.db.prepare("UPDATE tasks SET status='running' WHERE id=?").run(id);signal();
-      try{const answer=await coordinatorReply({question:task.question,key:task.kind==='general'?'general':`private:${member.id}`,sender:member.name,decisions:database.state(member).decisions},{shared:task.kind==='general',correlation:id,assert:()=>{if(database.db.prepare('SELECT status FROM tasks WHERE id=?').get(id)?.status!=='running'||database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id)?.revoked)throw new AppError('Consulta encerrada.',409);}});database.db.prepare("UPDATE tasks SET status='completed',answer=?,updated=? WHERE id=? AND status='running'").run(answer,clock(),id);if(!database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id).revoked)database.message(task.kind==='general'?'general':`coordinator:${member.id}`,'Coordenadora',answer,id);}
+      try{const answer=await coordinatorReply({question:task.question,key:task.kind==='general'?'general':`private:${member.id}`,sender:member.name,decisions:database.state(member).decisions,images:database.images.inputs(task.id,task.kind==='general'?'general':`coordinator:${member.id}`)},{shared:task.kind==='general',correlation:id,assert:()=>{if(database.db.prepare('SELECT status FROM tasks WHERE id=?').get(id)?.status!=='running'||database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id)?.revoked)throw new AppError('Consulta encerrada.',409);}});database.db.prepare("UPDATE tasks SET status='completed',answer=?,updated=? WHERE id=? AND status='running'").run(answer,clock(),id);if(!database.db.prepare('SELECT revoked FROM members WHERE id=?').get(member.id).revoked)database.message(task.kind==='general'?'general':`coordinator:${member.id}`,'Coordenadora',answer,id);}
       catch(e){database.db.prepare("UPDATE tasks SET status='failed',error=? WHERE id=? AND status='running'").run(e.message,id);}
       finally{database.event(member.id,'task');signal();}
     });
@@ -94,8 +95,8 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
     database.db.prepare("UPDATE tasks SET status='interrupted',error='Prazo da ajuda encerrado; não houve reenvio automático.',updated=? WHERE id=? AND status IN ('queued','running')").run(clock(),requestId);database.event(help.owner,'task');signal();
     return result({available:false,reason:'peer-timeout',answer:'A ajuda não chegou no prazo. Continue com a orientação da coordenadora e registre a pendência, sem assumir uma resposta da colega.'});
   }
-  const rate=new Map();
-  async function body(req){let value='';for await(const chunk of req){value+=chunk;if(Buffer.byteLength(value)>600000)throw new AppError('Requisição grande demais.',413);}try{return JSON.parse(value);}catch{throw new AppError('JSON inválido.');}}
+  const rate=new Map(),workerFeatures=new Map();
+  async function body(req,limit=600000){let value='';for await(const chunk of req){value+=chunk;if(Buffer.byteLength(value)>limit)throw new AppError('Requisição grande demais.',413);}try{return JSON.parse(value);}catch{throw new AppError('JSON inválido.');}}
   const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
   const server=createServer(async(req,res)=>{
     try{
@@ -104,7 +105,7 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       if(!allowed.has(req.headers.host))throw new AppError('Host não permitido.',403);
       if(req.headers.origin && ![origin,advertisedOrigin].includes(req.headers.origin))throw new AppError('Origem não permitida.',403);
       const url=new URL(req.url,origin);const token=(req.headers.authorization??'').replace(/^Bearer /,'');
-      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.9.0',scope:'central-reference',instance});
+      if(req.method==='GET'&&url.pathname==='/team/v1/health')return send(res,200,{service:'GameDev Team Hub',version:'0.18.0',capabilities:{chatImages:1},scope:'central-reference',instance});
       if(req.method==='POST'&&url.pathname==='/team/v1/join'){
         const key=req.socket.remoteAddress;const bucket=rate.get(key)??{start:clock(),n:0};if(clock()-bucket.start>60000){bucket.n=0;bucket.start=clock();}bucket.n++;rate.set(key,bucket);if(bucket.n>20)throw new AppError('Muitas tentativas. Aguarde um minuto.',429);
         const input=await body(req);const joined=database.join(input.invite,input.name);signal();return send(res,201,joined);
@@ -120,11 +121,12 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       const member=database.authenticate(token,worker?'worker':'human');
       if(worker){
         const boot=req.headers['x-gamedev-boot'];
-        if(req.method==='POST'&&url.pathname.endsWith('/hello')){const result=database.hello(member,(await body(req)).boot);database.event('all','online');signal();return send(res,200,result);}
+        if(req.method==='POST'&&url.pathname.endsWith('/hello')){const input=await body(req),result=database.hello(member,input.boot);workerFeatures.set(member.id,{boot:input.boot,images:input.capabilities?.chatImages===1});database.event('all','online');signal();return send(res,200,result);}
         database.live(member,boot);
         if(req.method==='POST'&&url.pathname.endsWith('/claim')){
-          const input=await body(req);let task=database.claim(member,boot,input.mainAllowed!==false);
-          if(!task){await wait(pollMs);if(stopping)throw new AppError('Central encerrando.',503);database.authenticate(token,'worker');task=database.claim(member,boot,input.mainAllowed!==false);}
+          const input=await body(req),imagesAllowed=workerFeatures.get(member.id)?.boot===boot&&workerFeatures.get(member.id)?.images===true;let task=database.claim(member,boot,input.mainAllowed!==false,imagesAllowed);
+          if(!task){await wait(pollMs);if(stopping)throw new AppError('Central encerrando.',503);database.authenticate(token,'worker');task=database.claim(member,boot,input.mainAllowed!==false,imagesAllowed);}
+          if(task?.kind==='main')task={...task,images:database.images.inputs(task.root,`private:${member.id}`)};
           return send(res,200,{task});
         }
         if(req.method==='POST'&&url.pathname.endsWith('/heartbeat'))return send(res,200,{alive:true});
@@ -142,13 +144,14 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
       if(req.method==='GET'&&url.pathname==='/team/v1/studio/read')return send(res,200,await studio.read({id:url.searchParams.get('id'),shareId:url.searchParams.get('shareId')}));
       if(req.method==='GET'&&url.pathname==='/team/v1/studio/operation')return send(res,200,studio.detail(url.searchParams.get('id')));
       if(req.method==='GET'&&url.pathname==='/team/v1/messages')return send(res,200,database.messages(member,url.searchParams.get('conversation')));
+      if(req.method==='GET'&&url.pathname==='/team/v1/image')return send(res,200,database.images.read(url.searchParams.get('id'),database.room(member,url.searchParams.get('conversation'))));
       if(req.method==='GET'&&url.pathname==='/team/v1/events'){
         const after=Number(url.searchParams.get('after')??0);if(!Number.isSafeInteger(after)||after<0)throw new AppError('Cursor inválido.');
         let rows=database.db.prepare("SELECT id,type FROM events WHERE id>? AND audience IN ('all',?) ORDER BY id LIMIT 100").all(after,member.id);
         if(!rows.length){await wait(pollMs);if(stopping)throw new AppError('Central encerrando.',503);database.authenticate(token,'human');rows=database.db.prepare("SELECT id,type FROM events WHERE id>? AND audience IN ('all',?) ORDER BY id LIMIT 100").all(after,member.id);}
         return send(res,200,{events:rows,cursor:rows.length?rows.at(-1).id:database.db.prepare('SELECT coalesce(max(id),0) AS n FROM events').get().n});
       }
-      if(req.method==='POST'&&url.pathname==='/team/v1/chat'){const input=await body(req);const task=database.submit(member,input);signal();if(['general','private-coordinator'].includes(task.kind))void centralTask(task.id);return send(res,202,{requestId:task.id});}
+      if(req.method==='POST'&&url.pathname==='/team/v1/chat'){const input=await body(req,MAX_CHAT_BODY);const task=database.submit(member,input);signal();if(['general','private-coordinator'].includes(task.kind)&&task.status==='queued')void centralTask(task.id);return send(res,202,{requestId:task.id});}
       if(req.method==='GET'&&url.pathname==='/team/v1/memory/history')return send(res,200,database.memory.history(url.searchParams.get('id')));
       if(req.method==='POST'&&url.pathname==='/team/v1/decisions')return send(res,201,database.memory.write(await body(req),{author:member.name,correlation:'human:'+member.id}));
       throw new AppError('Recurso de equipe indisponível.',404);

@@ -2,7 +2,11 @@
 
 Aplicativo Windows para desenvolver jogos com três IAs desenvolvedoras e uma única coordenadora compartilhada. Interface em português, Codex/ChatGPT, Antigravity/Google, Gemini por API e proteção das alterações no Roblox Studio.
 
-## Prévia 0.17
+## Prévia 0.18
+
+Fotos e prints no chat: use **＋ Imagens**, arraste um arquivo ou cole com **Ctrl+V**. Há prévia, remoção e ampliação; até quatro imagens por mensagem. PNG, JPG e WebP são reduzidos e convertidos em PNG sem metadados. Imagens privadas não são anexadas às consultas coletivas; referências compartilhadas na sala da equipe ficam acessíveis aos integrantes. A troca de provedor preserva as referências desta mesma conversa. É preciso atualizar a central e os computadores participantes para usar imagens. [Funcionamento e validação](docs/CHAT_IMAGES_018.md).
+
+O instalador inclui e confere também `codex-code-mode-host.exe`, necessário às ferramentas do Codex. Sua ausência na 0.17 foi identificada e corrigida; conversar entre IAs não requer Roblox Studio aberto.
 
 - Escolha de provedor, modelo e esforço por papel: Codex, Antigravity com login oficial Google ou Gemini por API. Desenvolvedora local e coordenadora única configurada na central; consulta automática também entre provedores. [Conexões e limites](docs/MODELS.md).
 - Interface desktop com navegação clara, guia rápido, temas claro/escuro e áreas separadas de conexão, código, objetos, Terrain, revisões e testes.

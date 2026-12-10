@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
+import {validateImages} from './chat-images.mjs';
 
 export function resolveCodexCommand() {
   if(process.env.GAMEDEV_CODEX_PATH)return process.env.GAMEDEV_CODEX_PATH;
@@ -102,7 +103,8 @@ export class CodexClient extends EventEmitter {
     const result=await this.request(existing?'thread/resume':'thread/start',existing?{...params,threadId:existing,excludeTurns:true}:params);
     return result.thread.id;
   }
-  async say(threadId,text,{timeout=180000,model,effort}={}) {
+  async say(threadId,text,{timeout=180000,model,effort,images=[]}={}) {
+    const visual=validateImages(images,{maxCount:20,maxBytes:16*1024*1024});
     const messages=[];
     const capture=msg=>{
       if(msg.params?.threadId!==threadId)return;
@@ -110,7 +112,7 @@ export class CodexClient extends EventEmitter {
     };
     this.on('notification',capture);
     try {
-      const r=await this.request('turn/start',{threadId,...(model?{model}:{}),...(effort!==undefined?{effort}:{}),input:[{type:'text',text,text_elements:[]}]});
+      const r=await this.request('turn/start',{threadId,...(model?{model}:{}),...(effort!==undefined?{effort}:{}),input:[{type:'text',text,text_elements:[]},...visual.map(i=>({type:'image',url:`data:${i.mime};base64,${i.data}`}))]});
       const turnId=r.turn.id;
       const completion=this.earlyCompleted.get(turnId);
       let done;

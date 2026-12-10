@@ -1,4 +1,5 @@
 import{DraftMonitor}from'./roblox/drafts.mjs';
+import {chatInput,MAX_CHAT_BODY} from './chat-images.mjs';
 import{DraftContinuations}from'./roblox/draft-continuations.mjs';
 import{prepareWebStarter}from'./github/starter.mjs';
 import{GameRepository}from'./github/repository.mjs';
@@ -55,8 +56,8 @@ export async function startServer({dataDir=resolve(root,'.local'),port=0,client,
   const agentTokens=new Map([[randomBytes(32).toString('hex'),'developer-local'],[randomBytes(32).toString('hex'),'coordinator-local']]);
   let origin,inFlight=0;
   const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-  async function body(req) {
-    let value='';for await(const chunk of req){value+=chunk;if(Buffer.byteLength(value)>600000)throw new AppError('Mensagem muito grande.',413);}
+  async function body(req,limit=600000) {
+    let value='';for await(const chunk of req){value+=chunk;if(Buffer.byteLength(value)>limit)throw new AppError('Mensagem muito grande.',413);}
     try{return JSON.parse(value);}catch{throw new AppError('JSON inválido.');}
   }
   const strict=(value,keys)=>{if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!keys.includes(k)))throw new AppError('Argumentos inválidos.');return value;};
@@ -144,17 +145,18 @@ if(url.pathname.startsWith('/api/backups/')){
         if(req.method==='POST'&&url.pathname==='/api/roblox/reconcile'){const input=strict(await body(req),['id']);return json(res,200,team.enabled?await team.hostStudio().reconcile(input.id):await roblox.reconcile(input.id));}
         if(req.method==='POST' && url.pathname==='/api/roblox/inspect-uncertain'){const input=await body(req);if(team.enabled){team.hostStudio();const op=roblox.detail(required(input.id,'Proposta'));if(op.owner==='human-central'&&op.metadata.restore?.actor==='human')return json(res,200,await roblox.inspectUncertain(input.id));}return json(res,200,team.enabled?await team.inspectStudio(required(input.id,'Proposta')):await roblox.inspectUncertain(required(input.id,'Proposta')));}
         if(req.method==='GET' && url.pathname==='/api/messages')return json(res,200,team.enabled?await team.messages(url.searchParams.get('conversation')):store.messages(url.searchParams.get('conversation')));
+        if(req.method==='GET' && url.pathname==='/api/chat-image'){const conversation=url.searchParams.get('conversation');store.conversation(conversation);return json(res,200,team.enabled?await team.image(url.searchParams.get('id'),conversation):store.images.read(url.searchParams.get('id'),conversation));}
         if(req.method==='GET' && url.pathname==='/api/events'){
           res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'});res.write(': connected\n\n');streams.add(res);const detach=()=>streams.delete(res);res.once('close',detach);res.on('error',()=>{detach();res.destroy();});req.once('close',detach);return;
         }
         if(req.method==='POST' && url.pathname==='/api/connect')return json(res,200,team.enabled?await team.connect():await orchestrator.connect());
         if(req.method==='POST' && url.pathname==='/api/chat'){
-          const input=await body(req);
+          const input=chatInput(await body(req,MAX_CHAT_BODY));
           const conversation=required(input.conversation,'Conversa');store.conversation(conversation);
           const text=required(input.text,'Mensagem',20000);
           const requestId=required(input.requestId,'Identificador da mensagem',100);
-          if(team.enabled)return json(res,202,await team.chat({conversation,text,requestId}));
-          if(store.startJob(requestId,conversation,text)){void orchestrator.run({conversation,text,requestId});publish('state',{});}
+          if(team.enabled)return json(res,202,await team.chat({conversation,text,requestId,images:input.images}));
+          if(store.startJob(requestId,conversation,text,input.images)){void orchestrator.run({conversation,text,requestId,images:input.images});publish('state',{});}
           return json(res,202,{requestId});
         }
         if(req.method==='GET'&&url.pathname==='/api/memory/history')return json(res,200,team.enabled?await team.memoryHistory(url.searchParams.get('id')):store.memory.history(url.searchParams.get('id')));
@@ -165,6 +167,7 @@ if(url.pathname.startsWith('/api/backups/')){
         throw new AppError('Recurso indisponível.',404);
       }
       const allowed=new Map([['/','index.html'],['/app.js','app.js'],['/terrain.js','terrain.js'],['/terrain.css','terrain.css'],['/style.css','style.css'],['/roblox.css','roblox.css'],['/team.js','team.js'],['/team.css','team.css'],['/collaboration.js','collaboration.js'],['/dashboard.js','dashboard.js'],['/dashboard.css','dashboard.css'],['/recovery.js','recovery.js'],['/recovery.css','recovery.css'],['/setup.js','setup.js'],['/setup.css','setup.css'],['/desktop.css','desktop.css'],['/editor.js','editor.js'],['/attachments.js','attachments.js'],['/data-recovery.js','data-recovery.js'],['/github.js','github.js'],['/workspace.js','workspace.js'],['/modern.css','modern.css'],['/models.js','models.js']]);
+      allowed.set('/chat-images.js','chat-images.js');allowed.set('/chat-images.css','chat-images.css');
       if(req.method!=='GET' || !allowed.has(url.pathname))throw new AppError('Página não encontrada.',404);
       const file=allowed.get(url.pathname);
       res.writeHead(200,{'Content-Type':file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});

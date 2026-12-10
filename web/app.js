@@ -1,4 +1,5 @@
 import{createTerrainUI}from'./terrain.js';
+import {createChatImagesUI} from './chat-images.js';
 import{createGitHubUI}from'./github.js';
 import {createModelsUI} from './models.js';
 import {createWorkspaceUI,describeObjectOperation} from './workspace.js';
@@ -28,7 +29,7 @@ $('#theme').onclick=()=>{document.body.classList.toggle('light');localStorage.se
 $('#connect').onclick=async()=>{$('#connect').disabled=true;try{const r=await api('connect',{});await refresh();notice(r.status==='connected'?'IA conectada. Você já pode conversar.':'Conecte sua conta em Configuração → Modelos e esforço.');}catch(e){notice(e.message);}finally{$('#connect').disabled=false;}};
 function element(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
 async function renderConversation(){
-  const selected=conversation;const messages=await api(`messages?conversation=${selected}`);if(selected!==conversation)return;
+  const selected=conversation;chatImagesUI.activate(selected);const messages=await api(`messages?conversation=${selected}`);if(selected!==conversation)return;
   const general=conversation==='general';
   const coordinatorPrivate=conversation==='coordinator-private';
   $('#chat-title').textContent=general?'Sala da equipe':coordinatorPrivate?'Coordenadora da equipe':'Minha desenvolvedora';$('#agent-title').textContent=general||coordinatorPrivate?'Coordenadora':'Desenvolvedora';
@@ -41,7 +42,7 @@ async function renderConversation(){
     const welcome=element('div','welcome');welcome.append(element('div','welcome-symbol','✳'),element('h2','',general?'Boas ideias crescem em equipe.':coordinatorPrivate?'Converse com a coordenadora da equipe.':'Seu próximo jogo começa aqui.'),element('p','',general?'Acompanhe a conversa entre as IAs, participe e discuta os próximos passos.':coordinatorPrivate?'Você conversa em particular com a coordenadora central. O conteúdo daqui não é publicado na memória ou na sala da equipe.':'Conte sua ideia. A própria desenvolvedora consulta a coordenadora, discute a solução e retorna aqui para continuar com você.'));
     const button=element('button','suggestion',general?'Como organizar o trabalho no mesmo sistema? ↗':'Vamos planejar a primeira mecânica do jogo ↗');button.type='button';button.onclick=()=>{$('#prompt').value=button.textContent.replace(' ↗','');$('#prompt').focus();};welcome.append(button);container.append(welcome);
   }
-  for(const message of messages){const item=element('article','message');const head=element('div','message-head');head.append(element('span',`mini-avatar ${message.sender==='Você'?'human':message.sender==='Coordenadora'?'coordinator':'developer'}`,message.sender[0]),element('span','',message.sender),element('time','',new Date(message.created).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));item.append(head,element('div','message-text',message.text));container.append(item);}
+  for(const message of messages){const item=element('article','message');const head=element('div','message-head');head.append(element('span',`mini-avatar ${message.sender==='Você'?'human':message.sender==='Coordenadora'?'coordinator':'developer'}`,message.sender[0]),element('span','',message.sender),element('time','',new Date(message.created).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));item.append(head,element('div','message-text',message.text));chatImagesUI.append(message,item,selected);container.append(item);}
   if(nearBottom||messages.length<3)container.scrollTop=container.scrollHeight;
   const running=state?.jobs.some(j=>j.conversation===conversation && ['queued','running'].includes(j.status));$('#busy').hidden=!running;$('#send').disabled=!!running;
   $('#busy').textContent=state?.runtime.phase??'A equipe está preparando a resposta…';
@@ -60,7 +61,7 @@ async function refresh(){
   renderRobloxState();
   await renderConversation();
 }
-$('#composer').onsubmit=async event=>{event.preventDefault();const text=$('#prompt').value.trim();if(!text)return;$('#send').disabled=true;try{await api('chat',{conversation,text,requestId:crypto.randomUUID()});$('#prompt').value='';await refresh();}catch(e){notice(e.message);$('#send').disabled=false;}};
+$('#composer').onsubmit=async event=>{event.preventDefault();let input;try{input=chatImagesUI.message(conversation);if(!input)return;$('#send').disabled=true;await api('chat',input);chatImagesUI.finished(input.conversation,input.requestId,true);await refresh();}catch(e){if(input)chatImagesUI.finished(input.conversation,input.requestId,false);notice(e.message);$('#send').disabled=false;}};
 $('#prompt').onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();if(!$('#send').disabled)$('#composer').requestSubmit();}};
 $('#decision-form').onsubmit=async event=>{event.preventDefault();try{await api('decisions',{id:memoryEditing?.id??'new',expectedRevision:String(memoryEditing?.revision??0),requestId:crypto.randomUUID(),text:$('#decision').value});resetMemoryEditor();await refresh();notice('Decisão registrada na memória.');}catch(e){notice(e.message);}};
 async function events(){
@@ -72,6 +73,7 @@ async function events(){
   setTimeout(events,4000);
 }
 const workspaceUI=createWorkspaceUI();
+const chatImagesUI=createChatImagesUI({api,notice,getConversation:()=>conversation});
 const terrainUI=createTerrainUI({api,notice,refresh,getState:()=>state});
 const teamUI=createTeamUI({api,refresh,notice,element});
 const collaborationUI=createCollaborationUI({api,element,notice,scriptId:()=>selectedScript?.id});

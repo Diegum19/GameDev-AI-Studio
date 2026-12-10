@@ -14,7 +14,7 @@ export class TeamClient{
     const data=await response.json();if(!response.ok)throw new AppError(data.error??`Central respondeu ${response.status}.`,response.status);return data;
   }
   async join(invite,name){return this.request('/join',{body:{invite,name}});}
-  async chat(conversation,text,requestId){return this.request('/chat',{body:{conversation,text,requestId}});}
+  async chat(conversation,text,requestId,images=[]){if(images.length){const health=await this.request('/health');if(health.capabilities?.chatImages!==1)throw new AppError('Atualize o aplicativo da central para a versão 0.18 ou mais recente antes de enviar imagens. Seus anexos não foram descartados.',409);}return this.request('/chat',{body:{conversation,text,requestId,images}});}
   state(){return this.request('/state');}
   messages(conversation){return this.request('/messages?conversation='+encodeURIComponent(conversation));}
 }

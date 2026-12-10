@@ -22,3 +22,7 @@ Analisador oficial não modificado, distribuído sob MIT. Origem: https://github
 ## electron-updater 6.8.11
 
 Componente oficial do projeto electron-builder, MIT. Origem: https://github.com/electron-userland/electron-builder. Licença completa em licenses/electron-updater-MIT.txt. Dependências e integridade fixadas em pnpm-lock.yaml. A atualização usa o acesso individual protegido ao repositório privado e exige Authenticode válido do mesmo publicador.
+
+## Conexões Google — 0.13
+
+Integração original por protocolos públicos ACP e Gemini Interactions, sem cópia de código dos serviços. O CLI oficial Antigravity 1.5.26 não é redistribuído no instalador: é baixado diretamente do Google sob demanda, sem modificação, com SHA-512 fixado. Seu uso e o acesso aos modelos seguem os termos/conta do Google. Origem e documentação: https://antigravity.google/download/ e https://antigravity.google/docs/ide/extensions/acp/. A API Gemini usa HTTPS direto, sem SDK adicional incorporado: https://aistudio.google.com/api-reference/interactions-api. Não incluímos credenciais ou configurações pessoais.

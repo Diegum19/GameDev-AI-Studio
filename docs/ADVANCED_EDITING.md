@@ -1,4 +1,8 @@
-# Edição protegida — 0.10
+# Edição protegida — 0.11
+
+A versão atual amplia classes/propriedades, movimentação, recuperação de propriedades, grafo de dependências e tratamento humano de comprovantes perdidos. Consulte [o fluxo e os limites atuais](RECOVERY_ADVANCED_011.md). Os detalhes abaixo documentam a fundação 0.10; quando houver diferença, prevalece o protocolo 0.11.
+
+# Fundação 0.10
 
 ## Fluxo no aplicativo
 

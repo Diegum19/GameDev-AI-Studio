@@ -1,3 +1,125 @@
+# Continuidade — prévia 0.17
+
+## Terrain pelas IAs e Drafts com retomada automática
+
+Em 09/12/2026 Diego autorizou Terrain e redução de intervenções nos Drafts. Implementados pincéis limitados por região, canais de material/ocupação/água, comparação de voxels e paleta, pré-imagem versionada antes do despacho, reserva e comprovante HMAC persistente; restauração por nova proposta. Coordenadora/apoio só leem; desenvolvedora passa por consulta e revisão automática. Incerteza de Terrain/estrutura bloqueia também outra sessão do mesmo jogo.
+
+Drafts têm estado de espera, monitor somente leitura, conferência automática de editor/Source/comprovante, liberação e retomada única com nova consulta/leitura. Inclui commit antes de estacionar, privacidade por sala, mudança de autorização e substituição do pedido por nova mensagem. Nenhum commit privilegiado ou reenvio de escrita. Reinícios/revogações que encerram o contexto exigem nova tarefa; o comprovante continua recuperável.
+
+269 testes automatizados passaram na versão final, incluindo interrupção de retomadas e leitura resumida de Terrain; nenhuma falha, teste ignorado ou cancelado. Resultado em 017-all-tests-final.log.
+
+Provas: Studio oficial no laboratório descartável publicado (136144147892210/10782267904) com relevo, água, pintura, alturas parciais, concorrência, resposta perdida e restauração integral. Codex gpt-6.2-sol e Gemini gemini-4-hydrogen pelo Antigravity reais fizeram consulta/revisão/aplicação de oito voxels; região restaurada. Electron/DPAPI/HTTP reais conferiram painel, prévias, restauração e Drafts em 720/1000/1440; Studio/IA simulados nessa prova visual. As simulações de equipe não validam amigos/contas/PCs independentes. Evidências: .local/017-terrain-native-proof.json, 017-terrain-models.json, 017-terrain-ui-proof.json e 017-all-tests-final.log. [Guia, uso e limites](TERRAIN_DRAFTS_017.md).
+
+Publicação, certificado de assinatura, teste com amigos e estabilidade prolongada continuam com Diego. Commit/conflitos de Draft ainda são feitos no Roblox Studio. GitHub REST ainda depende do token próprio configurado no aplicativo. Não afirmar que o programa não tem mais limites de plataforma. Instalador local 0.17 conferido conforme o registro abaixo. Perfil real e repositório remoto preservados.
+
+Instalador final 0.17.0 preservado em .local/release-0.17.0: 288226084 bytes; SHA-256 dd362c605337b9b45fd23eddef9aff2a4e2cfa47851fc3feef4bc9fbb91a2c68. Os 103 arquivos de fonte/avisos e o runtime oficial foram conferidos no ASAR. O executável abriu e reabriu uma cópia isolada do perfil de teste 0.16, preservando identidade, correlação privada, preferências, backups, cópias e cifragem, com inventários 11/8/5 e escrita desabilitada. CRC do instalador e hashes de seu payload aprovados; cópia preservada novamente conferida. 269 testes, 11 verificações nativas de Terrain, seis com Codex/Gemini reais e 11 de interface Electron passaram. Sem instalar sobre o perfil real, publicar código ou jogo, ou alterar o repositório remoto. Provas: 017-package-proof.json, 017-migration-proof.json, 017-installer-audit.json, 017-installer.json e 017-installer-crc.log.
+
+---
+
+# Continuidade — prévia 0.16
+
+## GitHub, jogos web e correção de encerramento
+
+Diego pediu em 09/12/2026 a conexão GitHub para futuros jogos CrazyGames. Entregues token fine-grained cifrado por jogo, API fixa, repositório privado, branch codex/, HEAD/leituras por tarefa, commit em lote com force=false, reserva/journal/snapshots e conferência de ancestralidade sem reenvio. Coordenadora única consulta/revisa automaticamente; apoio somente leitura. Funciona sem Studio. Há interface em três áreas, editor/revisão, base HTML5 com adaptador opcional SDK v3, conferência de arquivos, prévia Electron isolada e exportação ZIP. Não executa comandos/workflows/builds do repo, faz merge ou publica. Outro repositório exige outro espaço. Token fora de IAs/estado/portátil/prévia; autorização não reaproveitada após reabrir.
+
+244 testes passaram: reservas, privacidade, correlação, persistência, GitHub, portabilidade e arquivos, incluindo eventos recebidos durante captura lenta. Hub e REST GitHub foram simulados; nenhum colaborador independente foi validado. Codex e Gemini/Antigravity reais fizeram consulta/revisão e um commit exato em fixture REST simulada (seis verificações). Electron/DPAPI/HTTP/ZIP/janela isolada reais: 13 verificações, tamanhos 720/1000/1440; conta/REST GitHub simulados. Conector desta conversa conferiu Diegum19/GameDev-AI-Studio privado, sem escrita remota. Falta token próprio do aplicativo/repositório escolhido para validar o REST real. Não afirmar que a credencial do Codex foi transferida ao programa.
+
+O usuário mostrou ERR_STREAM_WRITE_AFTER_END durante encerramento do teste Electron. Corrigidos publish após fechamento, descarte/tratamento de streams encerrados e espera de trabalho nativo antes de fechar prévias. Sete testes HTTP passaram, incluindo EventSource aberto e fechamento durante trabalho nativo; a prova Electron completa terminou com exit 0 após a correção. Somente o processo próprio do teste com diálogo antigo foi encerrado, sem parar a instalação do usuário. Evidências: 016-tests-final.log, 016-shutdown-tests.log, 016-repository-models.json, 016-github-ui.json e 016-ui-verified-final.log. [Fluxo e limites](GITHUB_CRAZYGAMES_016.md). Publicação/assinatura/testes com amigos e uso prolongado continuam com Diego. Limitações Roblox da 0.15 permanecem documentadas.
+
+A conferência do ASAR final aprovou 96 arquivos de fontes/avisos e o runtime oficial. O executável abriu e reabriu uma cópia isolada do perfil de teste 0.15: identidade, correlação privada, preferências, nome, backup/cópia e cifragem preservados, conta ChatGPT nativa conectada, escrita desabilitada e inventários 11/8/5. Mais 21 testes focados passaram após excluir também arquivos GitHub de credenciais dos anexos/pastas/caminhos editáveis. Evidências: 016-package-proof.json, 016-migration-proof.json e 016-credential-tests.log. Montagem anterior interrompida antes da entrega para incluir essa última proteção; usar somente o resultado de 016-build-final.log, conferir o payload e CRC antes de preservar o instalador.
+
+Instalador final 0.16.0 preservado em .local/release-0.16.0: 288209935 bytes; SHA-256 ef2da54b06555e8adb574540e448983b3410a317d3ac7eb0dd3428a9bb4421cf. CRC/81 arquivos aprovado (aviso conhecido de dados NSIS após o ZIP). Auditoria extraiu somente para leitura o app.asar e o executável do instalador e confirmou bytes/hashes iguais aos arquivos executados no teste. Cópia final novamente conferida pelo SHA-256. Provas: 016-build-final.log (exit 0), 016-installer-crc.log, 016-installer-audit.json e 016-installer.json. Sem instalar sobre o perfil real, publicar GitHub, alterar o repositório remoto ou enviar jogo ao CrazyGames.
+
+---
+
+# Continuidade — prévia 0.15
+
+## Edição e recuperação protegidas
+
+Autorizado concluir os pontos restantes preservando reservas e privacidade. Usuário confirmou que não tem chave Gemini e escolheu Gemini pelo Antigravity. Publicação, assinatura e testes prolongados/com amigos continuam com Diego.
+
+Entregues: catálogo derivado da API oficial (349 classes, 336 criáveis, 3.957 propriedades herdadas), consulta de tipos/enums, CAS editor/Source com documento aberto, mesclagem de três vias e rascunhos locais. Draft sem commit permanece incerto/reservado; o MCP real não tem capacidade RobloxScript para GetDrafts/CommitEdits. Não afirmar commit automático ou validação entre colaboradores independentes.
+
+Análise abstrata de loaders/imports/nomes calculados e observações de tags/ValueBase sem executar código. Marcador persistente HMAC para comprovante de fontes sem replay; provas ausentes/duplicadas/adulteradas bloqueiam. Restauração humana de DataStore padrão por UpdateAsync/version/value/metadata/userIds, cópia anterior e comprovante em metadata. Ordered DataStores não recebem restauração sem versão. Assets com inspeção recursiva LZ4/ZSTD/XML limitada; pastas externas acompanhadas com versões e recuperação em pasta nova. Portátil desativa caminhos/monitoramento no outro PC.
+
+230 testes passaram, incluindo reservas, privacidade, correlação e persistência. Studio real: seis verificações de tipos, documento aberto, CAS, mesclagem e perda de resposta/recibo com reinício do gateway; fixture própria removida. DataStore real: seis verificações em namespace sintético novo, sem jogadores reais. Codex/Gemini pelo Antigravity: contas reais e continuidade/coordenação/privacidade/persistência. Evidências privadas: 015-tests-verified.log, 015-editor-native.json, 015-data-native.json, 015-providers-native.json. Reinício físico da VM e colaboradores independentes não foram realizados nessa prova nativa. [Procedimentos e limites](COMPLETION_015.md).
+
+Interface Electron/DPAPI: 16 verificações, 720/1000/1440, incluindo camadas editor/Source, mesclagem, catálogo, pastas e revisão/recuperação de valores; Studio/DataStore explicitamente simulados nesta prova. Instalador local 0.15.0: 288190388 bytes, SHA-256 e6474557e00954d10f28876b714860695cf5cce0eda95b39f8b97b284c97e421, preservado em .local/release-0.15.0. Fontes/avisos: 90 arquivos do ASAR conferidos; runtime oficial verificado; CRC/81 arquivos aprovado. Executável abriu/reabriu cópia isolada de perfil de teste 0.14, preservando identidade, correlação, preferências, nome, backups/cópias e proteção em disco; conta ChatGPT real conectada, ferramentas 8/6/3, escrita desabilitada. Sem instalar sobre o perfil real ou publicar. Provas: 015-completion-ui.json, 015-package-proof.json, 015-migration-proof.json e 015-installer.json.
+
+---
+
+# Continuidade — prévia 0.14
+
+## Construção automática autorizada no publicado
+
+Diego autorizou em 08/12/2026 as desenvolvedoras a construir, alterar e aplicar no Studio, inclusive publicados/Team Create. O humano autoriza o Studio/projeto, dá ideias, acompanha e testa com Play. A única coordenadora continua sendo consultada automaticamente antes da tarefa e agora revisa também o digest de cada alteração antes do envio. Publicação para os jogadores permanece separada. Esta decisão substitui aplicação exclusivamente humana das versões anteriores.
+
+Executor central único, fila serial, CAS, identidade, reservas, proteção/contratos, snapshots e recibos nativos preservados. Autorização nativa presa ao DataModel/place/universe/geração e segredo removido do inventário público. Scripts compartilhados abertos na central ou com fonte editor/Source divergente são recusados. Retirada recuperável de grupos desativa scripts e arquiva em ServerStorage; restauração confere árvore, origem, sessão e estados. Resultado incerto bloqueia novas construções; não há reenvio. Importação portátil desativa construção. Coordenadora/apoio continuam sem ferramentas de escrita.
+
+207 testes automatizados passaram, incluindo invariantes de reservas, privacidade, correlação, persistência, autorização, fila central, rejeição/revogação, recuperação cloud e portabilidade. Studio oficial: CAS publicado e restauração; seis verificações de criação/ativação/arquivo/restauração. Desenvolvedora e coordenadora Codex reais criaram inventário e teste no laboratório descartável, com revisões automáticas ({"completed":3,"stopped":3}). Play real do servidor confirmou Passed=true e asserts de quantidades, isolamento e saldo insuficiente. Fixtures próprias removidas e Play encerrado, sem publicar versão. Interface Electron/DPAPI: 12 verificações, 720/1000/1440, Studio explicitamente simulado nesta prova. Evidências privadas: 014-tests-final-current.log, 014-cloud-probe.json, 014-archive-native.json, 014-automatic-native.json, 014-automatic-play.json, 014-construction-ui.json.
+
+Quatro papéis Codex reais também passaram pelo hub: três tarefas, duas retomadas após reserva, três revisões/aplicações centrais sem aprovação humana por alteração e restauração auditada da fixture. Três executores locais representam PCs; mesma conta local, sem colaboradores Roblox independentes. Prova: 014-team-automatic-native.json. Uma rodada anterior terminou sem escrita; a nova coleta conferiu o resultado real, não apenas status de conversa, e preservou o diagnóstico anterior em 014-team-automatic-first.json.
+
+Instalador local 0.14.0 preservado em .local/release-0.14.0: 288133107 bytes; SHA-256 9e7a5021b8a186864bc8f961d77563a618ecc5128b29fe3284ef2c9cfa7ca65d. Os 80 arquivos de fontes/avisos do ASAR conferiram e o runtime oficial foi verificado. CRC/81 arquivos aprovado. Executável final abriu e reabriu uma cópia isolada do perfil de teste 0.13, preservando identidade, conversa/correlação, preferência, nome, relatórios, backup e cópia; DPAPI/login ChatGPT reais, ferramentas 8/6/3 e construção/escrita desabilitadas. Evidências: 014-package-proof.json, 014-migration-proof.json e 014-installer.json. Sem instalação no perfil real e sem publicação ao GitHub. [Fluxo, uso e limites](CONSTRUCTION_014.md). Reservas locais não obrigam editores externos; Drafts e replicação com contas/PCs independentes continuam sem validação. Distribuição/publicação, assinatura e testes prolongados/amigos seguem com Diego.
+
+---
+
+# Continuidade — prévia 0.13
+
+## Gemini, Antigravity e seleção por papel
+
+Autorizado por Diego adicionar Gemini e Antigravity; login Google já conectado, reutilizado pelo CLI oficial sem copiar tokens. Implementados provedor/modelo/esforço por papel, revisão conjunta e persistência por jogo. Gemini pelo Antigravity usa o catálogo da conta; API Gemini é conexão separada com chave protegida e fora do portátil. Catálogo nunca substitui modelo indisponível silenciosamente.
+
+Roteador mantém conversa estável e transfere somente texto da mesma conversa entre provedores. Antigravity tem perfil/processo nativo por chat, sem customizações pessoais, permissões estritas e autorizações ACP restritas ao gateway/argumentos/sessão/uso único. Coordenadora única central e aplicação humana preservadas. API Gemini envia somente funções guardadas, repete assinaturas de pensamento, store=false e não repete operações após falha.
+
+182 testes convencionais aprovados (dez novos de provedores); invariantes de reservas, privacidade, correlação e persistência passaram. Importação de histórico nativo Codex anterior validada com sessão real em 013-native-legacy.json. Validação registrada em 013-providers-native.json (contas e protocolos reais), 013-team-providers.json (quatro papéis reais; rede dos três PCs representada por executores locais), 013-providers-ui.json (16 verificações Electron/DPAPI; Google/API/catálogos simulados nesta prova), 013-native-google/proof.json e 013-native-deny/proof.json (gateway real e recusas de arquivo/comando/web). Sem chave Gemini real; esse caminho API ainda usa testes controlados. [Uso, dados e limites](MODELS.md).
+
+Instalador local 0.13.0 gerado: 288,124,224 bytes; SHA-256: ea9a6a1f8a79ecb2d788d485543699249fd0c8befda81c5d132e3782c0715f53. Arquivo preservado em .local/release-0.13.0, com SHA256SUMS.txt. CRC/81 arquivos conferidos. 77 arquivos de fontes/avisos do ASAR conferiram; binário Antigravity não é redistribuído. Executável abriu e reabriu cópia isolada do perfil de teste 0.12, preservando identidade, preferência de esforço, conversa/correlação, nome, dois relatórios e backup/cópia; DPAPI/login ChatGPT reais, ferramentas 8/6/3 e escrita desabilitada. Evidências: 013-package-proof.json, 013-migration-proof.json e 013-installer.json. Sem assinatura ou instalação sobre o perfil real.
+
+Distribuição/publicação, assinatura e testes prolongados/com os amigos continuam com Diego. O instalador novo é somente local. Publicados/Team Create permanecem somente leitura.
+
+---
+
+# Continuidade — prévia 0.12
+
+## Seleção de modelo e esforço
+
+Implementação autorizada especificamente por Diego; as demais pendências foram apenas informadas. Configuração guiada e atalho na conversa permitem escolher modelo e esforço por desenvolvedora e por coordenadora. Cada PC configura sua desenvolvedora; só a central configura a única coordenadora. A ajuda usa a seleção da desenvolvedora local.
+
+Catálogo autenticado pelo Codex, validação de modelo/esforço, revisão otimista e armazenamento por jogo no banco protegido. Sem alteração de configuração global ou cópia de login. Turnos recebem modelo/esforço explícitos, mantêm histórico e preservam a seleção da tarefa em andamento. Preferências entram no portátil; modelos indisponíveis pedem nova escolha. Não há seletor de provedores externos nem delegação nativa automática nesta configuração.
+
+Validação: 172 testes convencionais aprovados, incluindo oito testes novos de catálogo, rejeições, revisão concorrente, persistência/isolamento, transmissão, tarefa em andamento, ajuda, consulta obrigatória, correlação e permissão humana/central. Prova nativa: 12 verificações, troca Sol/baixo → Astra/extra alto, confirmação do próprio Codex e histórico privado preservado. Interface Electron/DPAPI: dez verificações, catálogo/respostas explicitamente simulados, 720/1000/1440. Evidências privadas: .local/012-model-settings-native.json, 012-model-settings-ui.json e 012-tests-final.log. [Uso e limites](MODELS.md).
+
+Team Create/escrita publicada, recuperação de jogadores em produção e demais restrições da 0.11 permanecem como documentadas. Publicação, assinatura e testes de estabilidade/amigos continuam fora desta implementação, conforme Diego pediu.
+
+---
+
+# Continuidade — prévia 0.11
+
+## Recuperação e edição avançadas
+
+Diego assumiu distribuição/publicação, uso prolongado e teste com os amigos. Não há certificado de assinatura disponível. Esta etapa não publica Release nem instala sobre o perfil real.
+
+Captura de DataStores pelo login do Studio, sem chave copiada, enumeração dos DataStores padrão/todos os escopos, ordered explícitos, valores/versões/metadados e relatórios de cobertura parcial. Arquivos externos: inventário de propriedades/candidatos literais, download oficial autenticado pelo MCP ou chave temporária opcional, CDN restrita, cofre/manifestos e pasta selecionada em lote. O arquivo publicado salvo também pode entrar automaticamente no cofre de lugares. Sem escrita em jogadores, uploads ou publicação de assets.
+
+Editor ampliado para 39 classes, tipos de interface, enums, referências de instâncias e cores normalizadas. Movimentação confere destino/colisões/ciclos e impacto; restauração de propriedades gera nova proposta sem trocar fontes/filhos. AST resolve constantes/tabelas/índices e apresenta grafo/ciclos/incertezas. Duplicação de GUID com maiúsculas não contorna unicidade.
+
+Protocolo nativo registra todos os despachos novos e espera o fim da chamada completa. Recuperação humana sem comprovante encerra a geração, exige barreira vazia, leitura, revisão e nova barreira/leitura. Cria estado observado auditado e libera a reserva sem reenvio ou falsa atribuição de execução. Legado sem rastreamento e VM diferente conservam bloqueio. Publicados/Team Create continuam somente leitura.
+
+## Evidências da 0.11
+
+164 testes convencionais passaram, incluindo invariantes de reservas, privacidade, correlação, persistência e portabilidade de manifestos/arquivos. Studio oficial: 20 verificações reais de tipos, referências, movimentação, restauração de propriedades, clone com GUID em maiúsculas, resposta/recibo perdidos e barreira durante despacho nativo atrasado. Fixtures locais removidas, nenhum jogo real alterado.
+
+Roblox autenticado: enumeração real vazia e GetAsync sem valor no laboratório privado; não se afirma recuperação de jogadores preenchidos. Entrega/download real de 70.838 bytes do arquivo do laboratório, hash e recuperação do cofre, captura automática com OAuth do MCP e entrada no cofre de lugares. Não foi fornecida chave API real; o caminho alternativo usa testes HTTP controlados.
+
+Electron/DPAPI: 13 verificações de novos fluxos, chave temporária limpa em falha, revisão humana sem reenvio e larguras 720/1000/1440; Studio e dados explicitamente simulados nessa prova. Evidências: .local/011-tests-final.log, 011-native-recovery-advanced.json, 011-recovery-advanced-ui.json, 011-asset-delivery-real.json. [Procedimento e limites](RECOVERY_ADVANCED_011.md).
+
+Instalador local 0.11.0 gerado, sem instalação no perfil real ou envio ao GitHub: 288.108.753 bytes, sem assinatura. SHA-256: `f08a75a02b717021a38add2a73760e0fe108f10fc21b4519f588f694733539a8`. Os 69 arquivos de fontes/avisos do ASAR conferiram e o runtime oficial foi verificado. Executável abriu e reiniciou uma cópia isolada do perfil de teste 0.10, preservando identidade, conversa/correlação, nome, dois relatórios e backup/cópia; login ChatGPT conectado, ferramentas 8/6/3 e escrita desabilitada. Evidências: .local/011-package-proof.json, 011-migration-proof.json e 011-installer.json. Publicação/distribuição ficam com Diego.
+
+Limites continuam explícitos: cobertura de referências conhecidas, dados que mudam durante captura, ordered explícitos, operações antigas não rastreadas, classes/propriedades fora da lista, sem exclusão destrutiva nem restauração automática sobre jogadores em produção. São limites de segurança/escopo, não integrações simuladas apresentadas como completas.
+
+---
+
 # Continuidade — prévia 0.10
 
 ## Interface, edição e recuperação

@@ -1,0 +1,9 @@
+import{luaString}from'./templates.mjs';
+export function observationCode(dataModel,queries){return`local H=game:GetService("HttpService") local q=H:JSONDecode(${luaString(JSON.stringify(queries))}) if game:GetDebugId(0)~=${luaString(dataModel)} then error("Sessão alterada") end
+local roots={Workspace=true,ServerScriptService=true,ServerStorage=true,ReplicatedStorage=true,ReplicatedFirst=true,StarterGui=true,StarterPlayer=true,Lighting=true,SoundService=true,MaterialService=true,TextChatService=true,Teams=true}
+local function allowed(v) local top=v while top and top.Parent~=game do top=top.Parent end return top and roots[top.Name] end
+local all=game:GetDescendants() if #all>100000 then error("Catálogo excede limite") end local paths={} for _,v in ipairs(all) do if allowed(v) then local p=v:GetFullName() if paths[p]~=nil then paths[p]=false else paths[p]=v end end end
+local tags={} local values={} local unread={}
+for _,item in ipairs(q) do if item.kind=="tag" then local items={} for _,v in ipairs(game:GetService("CollectionService"):GetTagged(item.tag)) do if allowed(v) then if #items>=100 then table.insert(unread,item) break end table.insert(items,{id=v:GetDebugId(0),path=v:GetFullName(),className=v.ClassName}) end end tags[item.tag]=items
+elseif item.kind=="value" then local v=paths[item.path] if v and v:IsA("ValueBase") then local ok,x=pcall(function()return v.Value end) if ok and typeof(x)=="Instance" and allowed(x) then values[item.path]={kind="ref",path=string.split(x:GetFullName(),".")} elseif ok and (type(x)=="string" or type(x)=="number" or type(x)=="boolean") then values[item.path]={kind="const",value=x} elseif ok and x==nil then values[item.path]={kind="nil"} else table.insert(unread,item) end end end end
+return H:JSONEncode({dataModel=game:GetDebugId(0),tags=tags,values=values,unread=unread,observed=true})`;}

@@ -1,9 +1,12 @@
+import {scopeLua} from './write-scope.mjs';
+import {dispatchGuard,finishDispatch} from './fence.mjs';
 // Apenas templates internos. Código fonte de scripts é dado, nunca código executado pelo gateway.
 export function luaString(value){return '"'+[...Buffer.from(value,'utf8')].map(b=>'\\'+String(b).padStart(3,'0')).join('')+'"';}
 const base=`local HttpService=game:GetService("HttpService")
 local Editor=game:GetService("ScriptEditorService")
 local function emit(value) return HttpService:JSONEncode(value) end
-local roots={Workspace=true,ServerScriptService=true,ServerStorage=true,ReplicatedStorage=true,StarterPlayer=true,StarterGui=true,ReplicatedFirst=true}
+${scopeLua}
+local roots={Workspace=true,ServerScriptService=true,ServerStorage=true,ReplicatedStorage=true,StarterPlayer=true,StarterGui=true,ReplicatedFirst=true,Lighting=true,SoundService=true,MaterialService=true,TextChatService=true,Teams=true}
 local function allowed(instance)
  local p=instance
  while p and p.Parent~=game do p=p.Parent end
@@ -36,12 +39,15 @@ for i,s in ipairs(all) do
 end
 return emit({dataModel=game:GetDebugId(0),placeId=game.PlaceId,universeId=game.GameId,items=items,truncated=truncated})
 `;}
-export function readCode(id,dataModel){return base+`
+export function readCode(id,dataModel,receiptAttribute){return base+`
 if game:GetDebugId(0)~=${luaString(dataModel)} then return emit({status="rejected",reason="DataModel alterado."}) end
 local s=locate(${luaString(id)})
 if not s then return emit({status="rejected",reason="Script não encontrado."}) end
 local result=metadata(s)
 result.source=Editor:GetEditorSource(s)
+${receiptAttribute?`local marker=s:GetAttribute(${luaString(receiptAttribute)}) if type(marker)=="string" and #marker<=16384 then result.receiptMarker=marker end`:""}
+local storedOk,stored=pcall(function()return s.Source end) if storedOk then result.storedSource=stored end
+local docOk,doc=pcall(function()return Editor:FindScriptDocument(s)end) result.editorOpen=docOk and doc~=nil
 if #result.source>131072 then error("Script excede o limite desta prévia.") end
 return emit(result)
 `;}
@@ -97,9 +103,10 @@ selected.editors=probe(function() return #game:GetService("DraftsService"):GetEd
 selected.engineIdentity=probe(function() return tostring(s.UniqueId) end)` : ''}
 return emit({dataModel=game:GetDebugId(0),placeId=game.PlaceId,universeId=game.GameId,placeVersion=game.PlaceVersion,edit=game:GetService("RunService"):IsEdit(),drafts=drafts,items=items,truncated=truncated,selected=selected})
 `;}
-export function completionCode({operationId,operationToken,generation,dataModel,id}){
-  return operationId&&operationToken&&Number.isSafeInteger(generation)?`
+export function completionCode({operationId,operationToken,generation,dataModel,id,epoch}){
+  return dispatchGuard({epoch,operationToken})+(operationId&&operationToken&&Number.isSafeInteger(generation)?`
 local function complete(result)
+ finished()
  pcall(function()
   shared.__GameDevAIReceipts=shared.__GameDevAIReceipts or {}
   shared.__GameDevAIReceiptOrder=shared.__GameDevAIReceiptOrder or {}
@@ -109,18 +116,19 @@ local function complete(result)
  end)
  return emit(result)
 end
-`:'local function complete(result) return emit(result) end\n';
+`:'local function complete(result) finished() return emit(result) end\n')+'local function run()\n';
 }
-export function casCode({id,dataModel,before,after,path,expires,operationId,operationToken,generation,identity,project}){
+export function casCode({id,dataModel,before,after,path,expires,operationId,operationToken,generation,identity,project,epoch,cloud,storedBefore,durable}){
   if(!Number.isSafeInteger(expires))throw new Error('Prazo inválido.');
-  const receipt=completionCode({id,dataModel,operationId,operationToken,generation});
+  const receipt=completionCode({id,dataModel,operationId,operationToken,generation,epoch});
   return base+receipt+`
 local function permitted()
- return game:GetDebugId(0)==${luaString(dataModel)} and game.PlaceId==0 and game.GameId==0 and game:GetService("RunService"):IsEdit() and DateTime.now().UnixTimestampMillis<${expires}
+ return epochValid() and game:GetDebugId(0)==${luaString(dataModel)} and scopeValid(${cloud?`HttpService:JSONDecode(${luaString(JSON.stringify(cloud))})`:'nil'}) and game:GetService("RunService"):IsEdit() and DateTime.now().UnixTimestampMillis<${expires}
 end
 if not permitted() then return complete({status="rejected",reason="Sessão, modo ou prazo inválido."}) end
 local s=locate(${luaString(id)})
 if not s or not (s:IsA("ModuleScript") or s:IsA("Script") or s:IsA("LocalScript")) then return complete({status="rejected",reason="Tipo de script não permitido."}) end
+${storedBefore!==undefined?`if s.Source~=${luaString(storedBefore)} then return complete({status="rejected",reason="Fonte compartilhada mudou desde a leitura"}) end`:cloud?'if not sharedScriptSafe(Editor,s) then return complete({status="rejected",reason="Camadas de fonte divergentes; releia antes de alterar."}) end':''}
 local expected=${luaString(before)}
 local replacement=${luaString(after)}
 local accepted=false
@@ -128,22 +136,27 @@ local reason="Versão alterada."
 ${identity?`local function identityValid()
  if s:GetAttribute("GameDevAI_ResourceId")~=${luaString(identity)} or s:GetAttribute("GameDevAI_ProjectId")~=${luaString(project)} then return false end
  local all=game:GetDescendants() if #all>100000 then return false end local count=0
- for _,v in ipairs(all) do if v:GetAttribute("GameDevAI_ResourceId")==${luaString(identity)} and v:GetAttribute("GameDevAI_ProjectId")==${luaString(project)} then count+=1 end end
+ for _,v in ipairs(all) do if string.lower(tostring(v:GetAttribute("GameDevAI_ResourceId")))==${luaString(identity)} and string.lower(tostring(v:GetAttribute("GameDevAI_ProjectId")))==${luaString(project)} then count+=1 end end
  return count==1
 end`:''}
 Editor:UpdateSourceAsync(s,function(current)
  accepted=false
- if not permitted() or not s:IsDescendantOf(game) or not allowed(s) then reason="Sessão ou prazo inválido.";return nil end
+ if not permitted() or not s:IsDescendantOf(game) or not allowed(s) ${storedBefore!==undefined?`or s.Source~=${luaString(storedBefore)}`:cloud?'or not sharedScriptSafe(Editor,s)':''} then reason="Sessão ou prazo inválido.";return nil end
  if s:GetDebugId(0)~=${luaString(id)} or current~=expected ${path?`or s:GetFullName()~=${luaString(path)}`:""} then reason="Versão alterada.";return nil end
  ${identity?'if not identityValid() then reason="Identidade persistente alterada ou duplicada.";return nil end':''}
  accepted=true
  return replacement
 end)
 if not accepted then return complete({status="rejected",reason=reason}) end
+local function stamp(phase)
+${durable?`s:SetAttribute(${luaString(durable.attribute)},phase=="drafted" and ${luaString(durable.drafted)} or ${luaString(durable.applied)})`:''}
+end
 local actual=Editor:GetEditorSource(s)
-if actual~=replacement then return complete({status="uncertain",reason="Fonte mudou antes da verificação."}) end
-return complete({status="applied",source=actual,id=s:GetDebugId(0),dataModel=game:GetDebugId(0)})
-`;}
+if actual~=replacement then return complete({status="uncertain",reason="Editor divergiu após a escrita"}) end
+${cloud||storedBefore!==undefined?'local deadline=os.clock()+1 while s.Source~=replacement and Editor:GetEditorSource(s)==replacement and permitted() and os.clock()<deadline do task.wait(0.05) end if s.Source~=replacement then stamp("drafted") return complete({status="drafted",id=s:GetDebugId(0),dataModel=game:GetDebugId(0),source=actual,storedSource=s.Source,reason="Rascunho preparado no editor; aguarda commit/sincronização do Studio"}) end':''}
+stamp("applied")
+return complete({status="applied",id=s:GetDebugId(0),dataModel=game:GetDebugId(0),source=actual})
+`+finishDispatch;}
 
 export function receiptCode(dataModel,operationId){return base+`
 if game:GetDebugId(0)~=${luaString(dataModel)} then error("DataModel alterado.") end

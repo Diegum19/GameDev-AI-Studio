@@ -9,6 +9,8 @@ export class Store {
     this.clock = clock;
     this.db = secureFiles?new SecureDatabase(path,secureFiles):new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS model_preferences(role TEXT PRIMARY KEY CHECK(role IN ('developer','coordinator')),model TEXT,effort TEXT,revision INTEGER NOT NULL CHECK(revision>=0));
+      CREATE TABLE IF NOT EXISTS provider_preferences(role TEXT PRIMARY KEY CHECK(role IN ('developer','coordinator')),provider TEXT NOT NULL CHECK(provider IN ('codex','gemini','antigravity')));
       CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), name TEXT NOT NULL, kind TEXT NOT NULL, owner TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, conversation TEXT NOT NULL REFERENCES conversations(id), sender TEXT NOT NULL, text TEXT NOT NULL, correlation TEXT NOT NULL, created INTEGER NOT NULL);

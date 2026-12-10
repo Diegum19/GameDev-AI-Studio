@@ -1,4 +1,8 @@
-# Recuperação portátil — 0.10
+# Recuperação portátil — 0.11
+
+A versão atual acrescenta captura autenticada pelo Studio, relatórios por DataStore/escopo, assets com autenticação MCP e pastas selecionadas. Os arquivos/manifestos prontos seguem no pacote portátil. Leia [o procedimento e as evidências atuais](RECOVERY_ADVANCED_011.md); os detalhes abaixo descrevem o formato portátil e a fundação 0.10.
+
+# Formato e fundação 0.10
 
 ## Levar o jogo para outro PC
 

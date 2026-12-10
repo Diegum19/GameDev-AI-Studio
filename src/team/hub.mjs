@@ -12,7 +12,7 @@ import {teamOrigin} from './client.mjs';
 import {TeamStudio,teamStudioTools} from './studio.mjs';
 import {startGuardMcp} from '../guard-mcp.mjs';
 
-export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,studioGateway,secureFiles,clock=Date.now,pollMs=15000,maintenanceMs=5000,peerTimeoutMs=150000}={}){
+export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,studioGateway,secureFiles,modelPreferences,clock=Date.now,pollMs=15000,maintenanceMs=5000,peerTimeoutMs=150000}={}){
   if(advertisedOrigin){advertisedOrigin=teamOrigin(advertisedOrigin);if(!advertisedOrigin.startsWith('https:'))throw new AppError('Endereço remoto precisa ser HTTPS.');}
   await mkdir(dataDir,{recursive:true});const database=new TeamDatabase(resolve(dataDir,'team.sqlite'),{clock,secureFiles});
   database.db.exec('CREATE TABLE IF NOT EXISTS hub_identity(id TEXT PRIMARY KEY)');if(!database.db.prepare('SELECT id FROM hub_identity').get())database.db.prepare('INSERT INTO hub_identity VALUES (?)').run(randomUUID());const instance=database.db.prepare('SELECT id FROM hub_identity').get().id;
@@ -26,7 +26,8 @@ export async function startTeamHub({dataDir,port=0,advertisedOrigin,coordinator,
   const coordinatorCall=(name,args,context=coordinatorContext)=>{if(name.startsWith('memory_'))return coordinatorMemory(database.memory,name,args,context);if(name==='work_reserve')return studio.reserve(args,context);return studio.call(name,args);};
   database.memory.changed=()=>{database.event('all','decision');signal();};
   const coordinatorMcp=await startGuardMcp([{token:coordinatorToken,tools:readTools,call:coordinatorCall}]);
-  const runtime=coordinator??new TeamCoordinatorRuntime(database,resolve(dataDir,'coordinator'),{origin:coordinatorMcp.origin,token:coordinatorToken,tools:readTools.map(t=>t.name)});
+  studio.reviewConstruction=(question,context)=>enqueue(async()=>{const task=database.ownedTask(context.member,context.taskId,context.boot);database.message('general',context.member.name+' → Revisão','Solicitou revisão automática de uma alteração.',task.id);const assert=()=>{studio.coordinated(context.member,context.boot,context.taskId,{proposal:true});};assert();const answer=await coordinatorReply({question,key:'general',sender:'Desenvolvedora de '+context.member.name,decisions:database.state(context.member).decisions},{shared:true,member:context.member,boot:context.boot,task,correlation:task.id,assert});database.message('general','Coordenadora → Revisão',answer,task.id);signal();return answer;});
+  const runtime=coordinator??new TeamCoordinatorRuntime(database,resolve(dataDir,'coordinator'),{origin:coordinatorMcp.origin,token:coordinatorToken,tools:readTools.map(t=>t.name)},modelPreferences);
   const wait=(ms)=>new Promise(resolve=>{const done=()=>{clearTimeout(timer);events.off('change',done);resolve();};const timer=setTimeout(done,ms);events.once('change',done);});
   function enqueue(fn){const next=queue.catch(()=>{}).then(fn);queue=next;return next;}
   async function coordinatorReply(input,context){coordinatorContext=context;try{return await runtime.reply({...input,tools:(name,args)=>coordinatorCall(name,args,context)});}finally{coordinatorContext=null;}}

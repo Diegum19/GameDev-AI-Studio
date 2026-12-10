@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {Store} from '../src/store.mjs';
+import {SecureFiles} from '../src/security.mjs';
+import {ModelPreferences} from '../src/model-preferences.mjs';
+import {prepareAntigravity} from '../src/providers/antigravity.mjs';
+import {startTeamHub} from '../src/team/hub.mjs';
+import {startTeamWorker} from '../src/team/worker.mjs';
+import {TeamClient} from '../src/team/client.mjs';
+const root=resolve('.local','team-providers-'+Date.now()),runtimeDir=resolve('.local/antigravity-runtime');await prepareAntigravity(runtimeDir);await mkdir(root,{recursive:true});
+const owners=[],workers=[],members=[],report={mode:'Quatro papéis com Codex/Antigravity oficiais e contas locais reais. HTTP real por loopback; três PCs representados por executores no mesmo processo. Sem Studio ou colaboradores independentes.',checks:[]};let hub;
+const check=(name,ok)=>{report.checks.push({name,ok:!!ok});assert.ok(ok,name);};
+async function preferences(name,role,provider){const dataDir=resolve(root,name);await mkdir(dataDir,{recursive:true});const secureFiles=new SecureFiles(dataDir,randomBytes(32)),store=new Store(resolve(dataDir,'local.sqlite'),{secureFiles});store.bootstrap();const models=new ModelPreferences(store,{dataDir,secureFiles});models.runtimeDir=runtimeDir;models.clients.antigravity.runtimeDir=runtimeDir;owners.push({models,store});if(provider==='antigravity')await models.save({role,provider,model:'gemini-4-hydrogen',effort:'low',revision:0});else{const catalog=await models.catalog(),m=catalog.find(m=>m.isDefault)??catalog[0];await models.save({role,provider,model:m.model,effort:m.efforts.includes('low')?'low':m.defaultEffort,revision:0});}return{dataDir,secureFiles,models};}
+try{
+ const central=await preferences('central','coordinator','antigravity');hub=await startTeamHub({dataDir:resolve(central.dataDir,'hub'),secureFiles:central.secureFiles,modelPreferences:central.models,pollMs:200});
+ for(const [i,name]of['Diego teste','Amigo teste 1','Amigo teste 2'].entries()){const p=await preferences('worker-'+i,'developer',i===0?'codex':'antigravity'),credentials=hub.database.addMember(name),client=new TeamClient({origin:hub.origin,...credentials});members.push({client,credentials});workers.push(await startTeamWorker({origin:hub.origin,credentials,name,dataDir:resolve(p.dataDir,'executor'),secureFiles:p.secureFiles,modelPreferences:p.models}));}
+ check('três executoras conectadas à única coordenadora',hub.database.roster().filter(m=>m.online).length===3);
+ await members[0].client.chat('private',`Depois da consulta inicial obrigatória, peça ajuda às duas colegas usando team_ask_peer uma vez com cada memberId: ${members[1].credentials.memberId} e ${members[2].credentials.memberId}. Pergunte em uma frase como validar itens de inventário no servidor. Integre as respostas em até duas frases. Não use ferramentas do Studio; esta prova não tem Studio compartilhado.`,'mixed-main');
+ const deadline=Date.now()+420000;let state;do{state=await members[0].client.state();if(['completed','failed'].includes(state.jobs[0]?.status))break;await new Promise(r=>setTimeout(r,300));}while(Date.now()<deadline);check('tarefa principal com os dois pedidos de ajuda concluída',state.jobs[0]?.status==='completed');
+ check('duas ajudas Gemini concluídas',hub.database.db.prepare("SELECT count(*) n FROM tasks WHERE kind='help' AND status='completed'").get().n===2);check('principal e cada ajuda consultaram a coordenadora automaticamente',hub.database.db.prepare("SELECT count(*) n FROM exchanges WHERE status='completed'").get().n>=3);check('resposta particular volta à origem',(await members[0].client.messages('private')).length===2);check('colegas não acessam o chat privado',(await members[1].client.messages('private')).length===0&&(await members[2].client.messages('private')).length===0);check('discussão visível na sala da equipe',(await members[1].client.messages('general')).some(m=>m.sender.includes('→ IA de')));check('ajudas sem propostas nem aplicação',workers.slice(1).every(w=>{const c=w.runtime.helper;return[...c.clients.values()].every(n=>!n.tools||n.tools.every(t=>!t.name.includes('propose')&&!t.name.includes('apply')));}));
+}catch(e){report.error=e.stack;process.exitCode=1;}finally{for(const w of workers)await w.close();await hub?.close();for(const o of owners){await o.models.close();o.store.close();}await writeFile('.local/013-team-providers.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}

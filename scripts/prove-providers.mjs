@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {mkdir,copyFile,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {startServer} from '../src/server.mjs';
+import {SecureFiles} from '../src/security.mjs';
+import {AGY_RUNTIME,prepareAntigravity} from '../src/providers/antigravity.mjs';
+const root=resolve('.local','providers-native-'+Date.now()),runtime=resolve(root,'ai-runtime/antigravity');await mkdir(runtime,{recursive:true});
+// Reuse only the previously downloaded and independently verified official runtime.
+await copyFile(await prepareAntigravity(resolve('.local/antigravity-runtime')),resolve(runtime,'agy.exe'));
+const secureFiles=new SecureFiles(root,randomBytes(32)),report={mode:'HTTP, Codex e Antigravity oficiais e contas reais. Cofre AES-GCM real; sem Studio, API Gemini com chave ou PCs independentes.',runtime:AGY_RUNTIME.version,checks:[]};let service=await startServer({dataDir:root,secureFiles});
+const check=(name,ok)=>{report.checks.push({name,ok:!!ok});assert.ok(ok,name);};
+const api=async(path,input)=>{const r=await fetch(service.origin+'/api/'+path,{method:input?'POST':'GET',headers:{Authorization:'Bearer '+service.token,'Content-Type':'application/json'},body:input?JSON.stringify(input):undefined});const v=await r.json();if(!r.ok)throw new Error(v.error);return v;};
+async function chat(conversation,text){const requestId=randomUUID();await api('chat',{conversation,text,requestId});const deadline=Date.now()+240000;let row;do{row=service.store.db.prepare('SELECT status,error FROM jobs WHERE id=?').get(requestId);if(row?.status!=='running')break;await new Promise(r=>setTimeout(r,100));}while(Date.now()<deadline);check('tarefa '+conversation+' concluída',row?.status==='completed');if(row?.error)throw new Error(row.error);return requestId;}
+try{
+ const codex=await api('models/catalog'),google=await api('models/catalog?provider=antigravity');check('catálogos autenticados dos dois provedores',codex.length>0&&google.some(m=>m.model==='gemini-4-hydrogen'));check('orquestração nativa fora da seleção',google.every(m=>!m.model.includes('orchestrator')));const dev=codex.find(m=>m.isDefault)??codex[0];
+ await api('models/preferences',{role:'developer',provider:'codex',model:dev.model,effort:dev.efforts.includes('low')?'low':dev.defaultEffort,revision:0});await api('models/preferences',{role:'coordinator',provider:'antigravity',model:'gemini-4-hydrogen',effort:'low',revision:0});
+ const id=await chat('private','Bom dia. Responda com uma saudação curta. Não consulte o Studio nem use ferramentas para esta saudação.');check('desenvolvedora Codex consultou coordenadora Gemini automaticamente',service.store.db.prepare('SELECT count(*) n FROM consultations WHERE job=?').get(id).n===1);check('correlação privada preservada',service.store.messages('private').at(-1).correlation===id);
+ const native=[...service.orchestrator.coordinator.routes.values()].find(r=>r.provider==='antigravity').client;check('gateway da coordenadora não oferece escrita',native.tools.every(t=>!['studio_propose','studio_object_propose','studio_apply','run_code'].includes(t.name)));const thread=service.store.getSession('private');
+ await api('models/preferences',{role:'developer',provider:'antigravity',model:'gemini-4-hydrogen',effort:'low',revision:1});const second=await chat('private','Continue nossa saudação. Responda com uma frase curta, sem ferramentas de Studio.');check('mesma conversa ao trocar de provedor',service.store.getSession('private')===thread);check('consulta obrigatória após troca',service.store.db.prepare('SELECT count(*) n FROM consultations WHERE job=?').get(second).n===1);
+ const privateId=await chat('coordinator-private','Marcador privado de teste: ONLY_PRIVATE_13. Responda somente recebido, sem ferramentas.');check('chat privado da coordenadora separado',!service.store.messages('general').some(m=>m.text.includes('ONLY_PRIVATE_13'))&&service.store.messages('coordinator-private').at(-1).correlation===privateId);
+ await service.close();service=await startServer({dataDir:root,secureFiles});const third=await chat('private','Diga somente bom trabalho, sem ferramentas de Studio.');check('preferências e conversa persistem ao reabrir',service.modelPreferences.get('developer').provider==='antigravity'&&service.store.getSession('private')===thread);check('nova consulta após reabrir',service.store.db.prepare('SELECT count(*) n FROM consultations WHERE job=?').get(third).n===1);
+}catch(e){report.error=e.stack;process.exitCode=1;}finally{await service.close();await writeFile('.local/013-providers-native.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}

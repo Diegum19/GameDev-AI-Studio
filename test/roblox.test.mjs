@@ -82,10 +82,10 @@ test('HTTP MCP: capacidades dos agentes não autorizam API humana nem aprovaçã
   const developerToken=app.orchestrator.client.gateway.token,coordinatorToken=app.orchestrator.coordinator.gateway.token;
   const mcp=async(token,method,params)=>{const r=await fetch(`${app.origin}/mcp`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});return {status:r.status,value:await r.json()};};
   assert.equal((await fetch(`${app.origin}/api/roblox/apply`,{method:'POST',headers:{Authorization:`Bearer ${developerToken}`,'Content-Type':'application/json'},body:'{"id":"any"}'})).status,401);
-  assert.deepEqual((await mcp(coordinatorToken,'tools/list',{})).value.result.tools.map(t=>t.name).sort(),['memory_read','memory_write','studio_catalog','studio_objects','studio_read']);
+  assert.deepEqual((await mcp(coordinatorToken,'tools/list',{})).value.result.tools.map(t=>t.name).sort(),['memory_read','memory_write','repository_catalog','repository_read','studio_catalog','studio_objects','studio_read']);
   assert.equal((await mcp(developerToken,'tools/call',{name:'memory_write',arguments:{}})).value.error.code,-32601);
   assert.equal((await mcp(coordinatorToken,'tools/call',{name:'memory_write',arguments:{id:'new',text:'Fora de consulta',expectedRevision:'0',requestId:'idle'}})).value.result.isError,true);
-  assert.equal((await mcp(developerToken,'tools/list',{})).value.result.tools.length,6);
+  assert.equal((await mcp(developerToken,'tools/list',{})).value.result.tools.length,9);
   const denied=await mcp(developerToken,'tools/call',{name:'studio_apply',arguments:{id:'any'}});assert.equal(denied.value.error.code,-32601);
   assert.equal((await mcp(app.token,'tools/list',{})).status,401);
 });

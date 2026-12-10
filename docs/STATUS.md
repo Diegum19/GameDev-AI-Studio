@@ -1,5 +1,13 @@
 # Continuidade — prévia 0.17
 
+## Release privada publicada — 09/12/2026
+
+Diego delegou o envio da 0.17 por comandos em segundo plano, mantendo o repositório privado e sem controlar sua tela. GitHub CLI oficial 2.106.1 baixado com checksum conferido em .local/tools; login por código autorizado pelo próprio Diego, com configuração em .local/github-release-auth e sem alterar a configuração global do Git. Nenhuma credencial foi enviada ao chat, às IAs do programa ou aos anexos.
+
+Release publicada como prévia: [v0.17.0](https://github.com/Diegum19/GameDev-AI-Studio/releases/tag/v0.17.0). Os três anexos foram conferidos pelos digests SHA-256 do GitHub: GameDev-AI-Studio-Setup-0.17.0.exe (288226084 bytes, dd362c605337b9b45fd23eddef9aff2a4e2cfa47851fc3feef4bc9fbb91a2c68), SHA256SUMS.txt (101 bytes) e LEIA-ME.txt (1172 bytes). Privacidade confirmada antes das mutações e após publicar. A tag aponta para e8a90dab399fc964083f8cc24ecf2000ac4f8394; o código correspondente foi enviado à branch privada codex/advanced-completion, sem force-push, merge ou execução de workflows. O upload usou primeiro rascunho e só publicou após conferir todos os anexos.
+
+Provas locais: .local/017-gh-ready.json, 017-gh-preflight.json, 017-gh-upload-result.json e 017-gh-publish.log. A autenticação do GitHub CLI serve ao envio desta Release; não configura nem valida automaticamente o destino GitHub/web dentro do aplicativo. Assinatura comercial, estabilidade prolongada e testes com amigos permanecem com Diego.
+
 ## Terrain pelas IAs e Drafts com retomada automática
 
 Em 09/12/2026 Diego autorizou Terrain e redução de intervenções nos Drafts. Implementados pincéis limitados por região, canais de material/ocupação/água, comparação de voxels e paleta, pré-imagem versionada antes do despacho, reserva e comprovante HMAC persistente; restauração por nova proposta. Coordenadora/apoio só leem; desenvolvedora passa por consulta e revisão automática. Incerteza de Terrain/estrutura bloqueia também outra sessão do mesmo jogo.
